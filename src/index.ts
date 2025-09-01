@@ -2,32 +2,50 @@ import 'dotenv/config';
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import * as path from 'path';
+import multer from 'multer';
 import { authRouter } from './routes/auth';
 import { clientsRouter } from './routes/clients';
 import { contractsRouter } from './routes/contracts';
 import { reportsRouter } from './routes/reports';
+import { dashboardRouter } from './routes/dashboard';
 
 const app = express();
 
-// Configuração de CORS para produção
-const corsOptions = {
-  origin: process.env.NODE_ENV === 'production' 
-    ? [process.env.FRONTEND_URL || 'https://your-app.vercel.app'] 
-    : ['http://localhost:3000', 'http://localhost:3001'],
-  credentials: true
-};
+// Configuração do multer para upload de arquivos
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, path.join(__dirname, '../uploads'));
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
 
-app.use(cors(corsOptions));
+const upload = multer({ 
+  storage: storage,
+  fileFilter: (req, file, cb) => {
+    // Permitir apenas PDFs e imagens
+    if (file.mimetype === 'application/pdf' || 
+        file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Apenas arquivos PDF e imagens são permitidos'));
+    }
+  },
+  limits: {
+    fileSize: 10 * 1024 * 1024 // 10MB
+  }
+});
+
+app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../public')));
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
-// Health check para monitoramento
+// Health check
 app.get('/health', (_req: Request, res: Response) => {
-  res.json({ 
-    status: 'ok', 
-    timestamp: new Date().toISOString(),
-    environment: process.env.NODE_ENV || 'development'
-  });
+  res.json({ status: 'ok' });
 });
 
 // Rotas da API
@@ -35,25 +53,35 @@ app.use('/auth', authRouter);
 app.use('/clients', clientsRouter);
 app.use('/contracts', contractsRouter);
 app.use('/reports', reportsRouter);
+app.use('/dashboard', dashboardRouter);
+
+// Rota para upload de arquivos
+app.post('/upload', upload.single('contractFile'), (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'Nenhum arquivo foi enviado' });
+    }
+    
+    const fileUrl = `/uploads/${req.file.filename}`;
+    res.json({ 
+      message: 'Arquivo enviado com sucesso',
+      fileUrl,
+      fileName: req.file.originalname,
+      fileType: req.file.mimetype
+    });
+  } catch (error) {
+    console.error('Erro no upload:', error);
+    res.status(500).json({ message: 'Erro ao fazer upload do arquivo' });
+  }
+});
 
 // Rota para servir a página principal
 app.get('/', (_req: Request, res: Response) => {
   res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
-// Rota catch-all para SPA (apenas para rotas que não começam com /api)
-app.get('*', (req: Request, res: Response) => {
-  // Se a rota começa com /api, retorna 404
-  if (req.path.startsWith('/api')) {
-    return res.status(404).json({ message: 'API endpoint não encontrado' });
-  }
-  // Para outras rotas, serve o index.html (SPA)
-  res.sendFile(path.join(__dirname, '../public/index.html'));
-});
-
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`🚀 API rodando na porta ${PORT}`);
-  console.log(`🌐 Interface web disponível em: http://localhost:${PORT}`);
-  console.log(`📊 Ambiente: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`API rodando na porta ${PORT}`);
+  console.log(`Interface web disponível em: http://localhost:${PORT}`);
 });

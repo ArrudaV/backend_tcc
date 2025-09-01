@@ -40,51 +40,79 @@ require("dotenv/config");
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const path = __importStar(require("path"));
+const multer_1 = __importDefault(require("multer"));
 const auth_1 = require("./routes/auth");
 const clients_1 = require("./routes/clients");
 const contracts_1 = require("./routes/contracts");
 const reports_1 = require("./routes/reports");
+const dashboard_1 = require("./routes/dashboard");
 const app = (0, express_1.default)();
-// Configuração de CORS para produção
-const corsOptions = {
-    origin: process.env.NODE_ENV === 'production'
-        ? [process.env.FRONTEND_URL || 'https://your-app.vercel.app']
-        : ['http://localhost:3000', 'http://localhost:3001'],
-    credentials: true
-};
-app.use((0, cors_1.default)(corsOptions));
+// Configuração do multer para upload de arquivos
+const storage = multer_1.default.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, path.join(__dirname, '../uploads'));
+    },
+    filename: (req, file, cb) => {
+        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+        cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+    }
+});
+const upload = (0, multer_1.default)({
+    storage: storage,
+    fileFilter: (req, file, cb) => {
+        // Permitir apenas PDFs e imagens
+        if (file.mimetype === 'application/pdf' ||
+            file.mimetype.startsWith('image/')) {
+            cb(null, true);
+        }
+        else {
+            cb(new Error('Apenas arquivos PDF e imagens são permitidos'));
+        }
+    },
+    limits: {
+        fileSize: 10 * 1024 * 1024 // 10MB
+    }
+});
+app.use((0, cors_1.default)());
 app.use(express_1.default.json());
 app.use(express_1.default.static(path.join(__dirname, '../public')));
-// Health check para monitoramento
+app.use('/uploads', express_1.default.static(path.join(__dirname, '../uploads')));
+// Health check
 app.get('/health', (_req, res) => {
-    res.json({
-        status: 'ok',
-        timestamp: new Date().toISOString(),
-        environment: process.env.NODE_ENV || 'development'
-    });
+    res.json({ status: 'ok' });
 });
 // Rotas da API
 app.use('/auth', auth_1.authRouter);
 app.use('/clients', clients_1.clientsRouter);
 app.use('/contracts', contracts_1.contractsRouter);
 app.use('/reports', reports_1.reportsRouter);
+app.use('/dashboard', dashboard_1.dashboardRouter);
+// Rota para upload de arquivos
+app.post('/upload', upload.single('contractFile'), (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ message: 'Nenhum arquivo foi enviado' });
+        }
+        const fileUrl = `/uploads/${req.file.filename}`;
+        res.json({
+            message: 'Arquivo enviado com sucesso',
+            fileUrl,
+            fileName: req.file.originalname,
+            fileType: req.file.mimetype
+        });
+    }
+    catch (error) {
+        console.error('Erro no upload:', error);
+        res.status(500).json({ message: 'Erro ao fazer upload do arquivo' });
+    }
+});
 // Rota para servir a página principal
 app.get('/', (_req, res) => {
     res.sendFile(path.join(__dirname, '../public/index.html'));
 });
-// Rota catch-all para SPA (apenas para rotas que não começam com /api)
-app.get('*', (req, res) => {
-    // Se a rota começa com /api, retorna 404
-    if (req.path.startsWith('/api')) {
-        return res.status(404).json({ message: 'API endpoint não encontrado' });
-    }
-    // Para outras rotas, serve o index.html (SPA)
-    res.sendFile(path.join(__dirname, '../public/index.html'));
-});
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-    console.log(`🚀 API rodando na porta ${PORT}`);
-    console.log(`🌐 Interface web disponível em: http://localhost:${PORT}`);
-    console.log(`📊 Ambiente: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`API rodando na porta ${PORT}`);
+    console.log(`Interface web disponível em: http://localhost:${PORT}`);
 });
 //# sourceMappingURL=index.js.map

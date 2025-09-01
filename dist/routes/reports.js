@@ -45,13 +45,25 @@ exports.reportsRouter.get('/my-activities', async (req, res) => {
 // Relatório de estatísticas gerais (apenas funcionários)
 exports.reportsRouter.get('/statistics', (0, auth_1.requireRole)('EMPLOYEE'), async (req, res) => {
     try {
-        const [totalEmployees, totalClients, totalContracts, activeContracts, draftContracts, cancelledContracts, recentActivities] = await Promise.all([
+        // Calcular contratos expirando (expira em 30 dias ou menos)
+        const thirtyDaysFromNow = new Date();
+        thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
+        const [totalEmployees, totalClients, totalContracts, activeContracts, draftContracts, cancelledContracts, expiringContracts, recentActivities] = await Promise.all([
             prisma_1.prisma.employee.count(),
             prisma_1.prisma.client.count(),
             prisma_1.prisma.contract.count(),
             prisma_1.prisma.contract.count({ where: { status: 'ACTIVE' } }),
             prisma_1.prisma.contract.count({ where: { status: 'DRAFT' } }),
-            prisma_1.prisma.contract.count({ where: { status: 'CANCELLED' } }),
+            prisma_1.prisma.contract.count({ where: { status: 'EXPIRED' } }),
+            prisma_1.prisma.contract.count({
+                where: {
+                    status: 'ACTIVE',
+                    expirationDate: {
+                        not: null,
+                        lte: thirtyDaysFromNow
+                    }
+                }
+            }),
             prisma_1.prisma.activityLog.count({ where: { createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } } })
         ]);
         res.json({
@@ -61,7 +73,8 @@ exports.reportsRouter.get('/statistics', (0, auth_1.requireRole)('EMPLOYEE'), as
                 total: totalContracts,
                 active: activeContracts,
                 draft: draftContracts,
-                cancelled: cancelledContracts
+                cancelled: cancelledContracts,
+                expiring: expiringContracts
             },
             recentActivities
         });

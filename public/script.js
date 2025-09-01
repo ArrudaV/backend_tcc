@@ -157,27 +157,15 @@ function showEmployeeTab(tabName) {
     event.target.classList.add('active');
     
     // Carregar dados da aba
-    if (tabName === 'clients') {
+    if (tabName === 'dashboard') {
+        loadDashboard();
+    } else if (tabName === 'clients') {
         loadClients();
     } else if (tabName === 'contracts') {
         loadContracts();
     } else if (tabName === 'reports') {
         loadStatistics();
         loadActivities();
-    }
-}
-
-// Função para visualizar senha
-function togglePassword(inputId) {
-    const input = document.getElementById(inputId);
-    const button = input.parentElement.querySelector('.toggle-password');
-    
-    if (input.type === 'password') {
-        input.type = 'text';
-        button.textContent = '🙈';
-    } else {
-        input.type = 'password';
-        button.textContent = '👁️';
     }
 }
 
@@ -313,7 +301,7 @@ function showDashboard() {
         document.getElementById('client-dashboard').classList.add('hidden');
         document.getElementById('user-name').textContent = currentUser.email;
         document.getElementById('user-role').textContent = 'Funcionário';
-        loadClients();
+        loadDashboard();
     } else {
         document.getElementById('client-dashboard').classList.remove('hidden');
         document.getElementById('employee-dashboard').classList.add('hidden');
@@ -438,6 +426,12 @@ async function saveClient() {
 
 async function loadClients() {
     try {
+        // Limpar campo de busca
+        const searchInput = document.getElementById('clients-search');
+        if (searchInput) {
+            searchInput.value = '';
+        }
+        
         const response = await fetch('/clients', {
             headers: {
                 'Authorization': `Bearer ${currentToken}`
@@ -459,7 +453,7 @@ function displayClients(clients) {
     const container = document.getElementById('clients-list');
     
     if (clients.length === 0) {
-        container.innerHTML = '<p>Nenhum cliente cadastrado</p>';
+        container.innerHTML = '<div class="no-data">Nenhum cliente encontrado</div>';
         return;
     }
     
@@ -502,6 +496,46 @@ async function deleteClient(clientId) {
 }
 
 // Funções de contratos
+let currentFileUpload = null; // Variável global para armazenar dados do arquivo
+
+function handleFileSelect(input) {
+    const file = input.files[0];
+    const filePreview = document.getElementById('file-preview');
+    
+    if (file) {
+        // Validar tamanho (10MB)
+        if (file.size > 10 * 1024 * 1024) {
+            alert('Arquivo muito grande. Tamanho máximo: 10MB');
+            input.value = '';
+            return;
+        }
+        
+        // Validar tipo
+        const allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
+        if (!allowedTypes.includes(file.type)) {
+            alert('Tipo de arquivo não permitido. Use PDF ou imagens (JPG, PNG, GIF)');
+            input.value = '';
+            return;
+        }
+        
+        // Mostrar preview
+        filePreview.innerHTML = `
+            <div class="file-info">
+                <strong>Arquivo selecionado:</strong> ${file.name}<br>
+                <small>Tamanho: ${(file.size / 1024 / 1024).toFixed(2)} MB</small>
+            </div>
+        `;
+        filePreview.classList.remove('hidden');
+        
+        // Armazenar arquivo para upload posterior
+        currentFileUpload = file;
+    } else {
+        filePreview.innerHTML = '';
+        filePreview.classList.add('hidden');
+        currentFileUpload = null;
+    }
+}
+
 function showContractForm(contractId = null) {
     document.getElementById('contract-form').classList.remove('hidden');
     
@@ -530,11 +564,19 @@ function hideContractForm() {
 }
 
 function clearContractForm() {
-    document.getElementById('contract-title').value = '';
+    document.getElementById('contract-name').value = '';
     document.getElementById('contract-description').value = '';
     document.getElementById('contract-client').value = '';
+    document.getElementById('contract-value').value = '';
+    document.getElementById('contract-expiration-date').value = '';
+    document.getElementById('contract-file').value = '';
     document.getElementById('contract-status').value = 'DRAFT';
     document.getElementById('contract-id').value = '';
+    
+    // Limpar preview do arquivo
+    const filePreview = document.getElementById('file-preview');
+    filePreview.innerHTML = '';
+    filePreview.classList.add('hidden');
 }
 
 async function loadContractData(contractId) {
@@ -547,10 +589,29 @@ async function loadContractData(contractId) {
         
         if (response.ok) {
             const contract = await response.json();
-            document.getElementById('contract-title').value = contract.title;
+            document.getElementById('contract-name').value = contract.name;
             document.getElementById('contract-description').value = contract.description || '';
-            document.getElementById('contract-client').value = contract.clientId;
+            document.getElementById('contract-value').value = contract.value;
             document.getElementById('contract-status').value = contract.status;
+            document.getElementById('contract-client').value = contract.clientId;
+            
+            // Definir data de expiração se existir
+            if (contract.expirationDate) {
+                const expirationDate = new Date(contract.expirationDate);
+                document.getElementById('contract-expiration-date').value = expirationDate.toISOString().split('T')[0];
+            }
+            
+            // Mostrar arquivo atual se existir
+            if (contract.fileUrl) {
+                const filePreview = document.getElementById('file-preview');
+                filePreview.innerHTML = `
+                    <div class="current-file">
+                        <strong>Arquivo atual:</strong> 
+                        <a href="${contract.fileUrl}" target="_blank">${contract.fileName || 'Ver arquivo'}</a>
+                    </div>
+                `;
+                filePreview.classList.remove('hidden');
+            }
         }
     } catch (error) {
         console.error('Erro ao carregar dados do contrato:', error);
@@ -559,19 +620,82 @@ async function loadContractData(contractId) {
 
 async function saveContract() {
     const contractId = document.getElementById('contract-id').value;
-    const title = document.getElementById('contract-title').value;
-    const description = document.getElementById('contract-description').value;
+    const name = document.getElementById('contract-name').value.trim();
+    const description = document.getElementById('contract-description').value.trim();
     const clientId = document.getElementById('contract-client').value;
+    const valueInput = document.getElementById('contract-value').value;
+    const expirationDate = document.getElementById('contract-expiration-date').value;
     const status = document.getElementById('contract-status').value;
     
-    if (!title || !clientId) {
-        alert('Preencha título e cliente');
+    // Validações básicas
+    if (!name) {
+        alert('Nome do contrato é obrigatório');
         return;
+    }
+    
+    if (!clientId) {
+        alert('Selecione um cliente');
+        return;
+    }
+    
+    if (!valueInput || isNaN(parseFloat(valueInput)) || parseFloat(valueInput) <= 0) {
+        alert('Valor deve ser um número positivo');
+        return;
+    }
+    
+    const value = parseFloat(valueInput);
+    
+    // Upload do arquivo se houver um novo
+    let fileData = null;
+    if (currentFileUpload) {
+        try {
+            const formData = new FormData();
+            formData.append('contractFile', currentFileUpload);
+            
+            const uploadResponse = await fetch('/upload', {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (uploadResponse.ok) {
+                fileData = await uploadResponse.json();
+            } else {
+                const errorData = await uploadResponse.json();
+                alert('Erro ao fazer upload do arquivo: ' + (errorData.message || 'Erro desconhecido'));
+                return;
+            }
+        } catch (error) {
+            console.error('Erro no upload:', error);
+            alert('Erro ao fazer upload do arquivo. Tente novamente.');
+            return;
+        }
     }
     
     try {
         const method = contractId ? 'PUT' : 'POST';
         const url = contractId ? `/contracts/${contractId}` : '/contracts';
+        
+        const requestData = {
+            name,
+            description: description || undefined,
+            clientId: parseInt(clientId),
+            value,
+            status: status || 'DRAFT'
+        };
+        
+        // Adicionar data de expiração se fornecida
+        if (expirationDate) {
+            requestData.expirationDate = expirationDate;
+        }
+        
+        // Adicionar dados do arquivo se houver upload
+        if (fileData) {
+            requestData.fileUrl = fileData.fileUrl;
+            requestData.fileName = fileData.fileName;
+            requestData.fileType = fileData.fileType;
+        }
+        
+        console.log('Enviando dados:', requestData);
         
         const response = await fetch(url, {
             method,
@@ -579,12 +703,7 @@ async function saveContract() {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${currentToken}`
             },
-            body: JSON.stringify({
-                title,
-                description,
-                clientId: parseInt(clientId),
-                status
-            })
+            body: JSON.stringify(requestData)
         });
         
         const data = await response.json();
@@ -593,12 +712,25 @@ async function saveContract() {
             alert(contractId ? 'Contrato atualizado com sucesso!' : 'Contrato criado com sucesso!');
             hideContractForm();
             loadContracts();
+            currentFileUpload = null; // Limpar arquivo atual
         } else {
-            alert(data.message || 'Erro ao salvar contrato');
+            let errorMessage = 'Erro ao salvar contrato';
+            
+            if (data.message) {
+                errorMessage = data.message;
+            } else if (data.errors) {
+                // Se há erros de validação específicos
+                const errorDetails = Object.values(data.errors).map(err => 
+                    Array.isArray(err) ? err.join(', ') : err
+                ).join('\n');
+                errorMessage = `Erros de validação:\n${errorDetails}`;
+            }
+            
+            alert(errorMessage);
         }
     } catch (error) {
-        alert('Erro de conexão');
-        console.error(error);
+        console.error('Erro ao salvar contrato:', error);
+        alert('Erro de conexão. Verifique sua internet e tente novamente.');
     }
 }
 
@@ -623,6 +755,12 @@ async function loadClientsForContract() {
 
 async function loadContracts() {
     try {
+        // Limpar campo de busca
+        const searchInput = document.getElementById('contracts-search');
+        if (searchInput) {
+            searchInput.value = '';
+        }
+        
         const response = await fetch('/contracts', {
             headers: {
                 'Authorization': `Bearer ${currentToken}`
@@ -644,17 +782,20 @@ function displayContracts(contracts) {
     const container = document.getElementById('contracts-list');
     
     if (contracts.length === 0) {
-        container.innerHTML = '<p>Nenhum contrato cadastrado</p>';
+        container.innerHTML = '<div class="no-data">Nenhum contrato encontrado</div>';
         return;
     }
     
     container.innerHTML = contracts.map(contract => `
         <div class="list-item">
-            <h3>${contract.title}</h3>
+            <h3>${contract.name}</h3>
             <p><strong>Cliente:</strong> ${contract.client.name}</p>
+            <p><strong>Valor:</strong> R$ ${parseFloat(contract.value).toFixed(2)}</p>
             <p><strong>Descrição:</strong> ${contract.description || 'N/A'}</p>
             <p><strong>Status:</strong> <span class="status ${contract.status.toLowerCase()}">${getStatusText(contract.status)}</span></p>
+            ${contract.expirationDate ? `<p><strong>Expira em:</strong> ${new Date(contract.expirationDate).toLocaleDateString('pt-BR')}</p>` : ''}
             <p><strong>Criado em:</strong> ${new Date(contract.createdAt).toLocaleDateString('pt-BR')}</p>
+            ${contract.fileUrl ? `<p><strong>Arquivo:</strong> <a href="${contract.fileUrl}" target="_blank" class="download-link">📄 ${contract.fileName || 'Baixar Contrato'}</a></p>` : ''}
             <div class="actions">
                 <button onclick="showContractForm(${contract.id})" class="edit">Editar</button>
                 <button onclick="deleteContract(${contract.id})" class="delete">Excluir</button>
@@ -667,7 +808,8 @@ function getStatusText(status) {
     const statusMap = {
         'DRAFT': 'Rascunho',
         'ACTIVE': 'Ativo',
-        'CANCELLED': 'Cancelado'
+        'EXPIRING': 'Expirando',
+        'EXPIRED': 'Expirado'
     };
     return statusMap[status] || status;
 }
@@ -734,11 +876,14 @@ function displayClientContracts(contracts) {
     
     container.innerHTML = contracts.map(contract => `
         <div class="list-item">
-            <h3>${contract.title}</h3>
+            <h3>${contract.name}</h3>
             <p><strong>Descrição:</strong> ${contract.description || 'N/A'}</p>
+            <p><strong>Valor:</strong> R$ ${parseFloat(contract.value).toFixed(2)}</p>
             <p><strong>Status:</strong> <span class="status ${contract.status.toLowerCase()}">${getStatusText(contract.status)}</span></p>
+            ${contract.expirationDate ? `<p><strong>Expira em:</strong> ${new Date(contract.expirationDate).toLocaleDateString('pt-BR')}</p>` : ''}
             <p><strong>Criado em:</strong> ${new Date(contract.createdAt).toLocaleDateString('pt-BR')}</p>
             <p><strong>Última atualização:</strong> ${new Date(contract.updatedAt).toLocaleDateString('pt-BR')}</p>
+            ${contract.fileUrl ? `<p><strong>Arquivo:</strong> <a href="${contract.fileUrl}" target="_blank" class="download-link">📄 Baixar Contrato</a></p>` : ''}
         </div>
     `).join('');
 }
@@ -786,6 +931,10 @@ function displayStatistics(stats) {
         <div class="stat-card">
             <div class="stat-number">${stats.contracts.draft}</div>
             <div class="stat-label">Contratos em Rascunho</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">${stats.contracts.expiring || 0}</div>
+            <div class="stat-label">Contratos Expirando</div>
         </div>
         <div class="stat-card">
             <div class="stat-number">${stats.contracts.cancelled}</div>
@@ -879,4 +1028,282 @@ function getEntityText(entity) {
         'CONTRACT': 'Contrato'
     };
     return entityMap[entity] || entity;
+}
+
+// Funções do Dashboard
+async function loadDashboard() {
+    try {
+        const response = await fetch('/dashboard', {
+            headers: {
+                'Authorization': `Bearer ${currentToken}`
+            }
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            displayDashboardStats(data.statistics);
+            displayActiveContracts(data.activeContracts);
+            displayRecentActivities(data.recentActivities);
+        } else {
+            console.error('Erro ao carregar dashboard');
+        }
+    } catch (error) {
+        console.error('Erro de conexão:', error);
+    }
+}
+
+function displayDashboardStats(stats) {
+    const container = document.getElementById('dashboard-stats');
+    
+    container.innerHTML = `
+        <div class="stat-card">
+            <div class="stat-number">${stats.totalContracts}</div>
+            <div class="stat-label">Total de Contratos</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">${stats.activeContracts}</div>
+            <div class="stat-label">Contratos Ativos</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">${stats.totalClients}</div>
+            <div class="stat-label">Total de Clientes</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">${stats.draftContracts}</div>
+            <div class="stat-label">Contratos em Rascunho</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">${stats.expiringContracts || 0}</div>
+            <div class="stat-label">Contratos Expirando</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">${stats.expiredContracts}</div>
+            <div class="stat-label">Contratos Expirados</div>
+        </div>
+    `;
+}
+
+function displayActiveContracts(contracts) {
+    const container = document.getElementById('active-contracts-list');
+    
+    if (contracts.length === 0) {
+        container.innerHTML = '<div class="no-data">Nenhum contrato ativo encontrado</div>';
+        return;
+    }
+    
+    container.innerHTML = contracts.map(contract => `
+        <div class="contract-card">
+            <div class="contract-header">
+                <div class="contract-title">${contract.name}</div>
+                <span class="contract-status active">Ativo</span>
+            </div>
+            <div class="contract-client">
+                <strong>Cliente:</strong> ${contract.client.name} (${contract.client.email})
+            </div>
+            <div class="contract-value">
+                <strong>Valor:</strong> R$ ${parseFloat(contract.value).toFixed(2)}
+            </div>
+            <div class="contract-description">
+                ${contract.description || 'Sem descrição'}
+            </div>
+            ${contract.expirationDate ? `<div class="contract-expiration">
+                <strong>Expira em:</strong> ${new Date(contract.expirationDate).toLocaleDateString('pt-BR')}
+            </div>` : ''}
+            ${contract.fileUrl ? `<div class="contract-file">
+                <strong>Arquivo:</strong> <a href="${contract.fileUrl}" target="_blank" class="download-link">📄 ${contract.fileName || 'Baixar Contrato'}</a>
+            </div>` : ''}
+            <div class="contract-meta">
+                <span>Criado em: ${new Date(contract.createdAt).toLocaleDateString('pt-BR')}</span>
+                <span>ID: #${contract.id}</span>
+            </div>
+        </div>
+    `).join('');
+}
+
+function displayRecentActivities(activities) {
+    const container = document.getElementById('recent-activities-list');
+    
+    if (activities.length === 0) {
+        container.innerHTML = '<div class="no-data">Nenhuma atividade recente</div>';
+        return;
+    }
+    
+    container.innerHTML = activities.map(activity => `
+        <div class="activity-item">
+            <div class="activity-content">
+                <div class="activity-description">
+                    <span class="activity-badge ${activity.action.toLowerCase()}">${getActionText(activity.action)}</span>
+                    ${activity.description}
+                </div>
+                <div class="activity-meta">
+                    <strong>Usuário:</strong> ${activity.user?.name || activity.user?.email || 'Sistema'}
+                </div>
+            </div>
+            <div class="activity-time">
+                ${new Date(activity.createdAt).toLocaleString('pt-BR')}
+            </div>
+        </div>
+    `).join('');
+}
+
+function refreshDashboard() {
+    // Limpar campo de busca
+    const searchInput = document.getElementById('dashboard-search');
+    if (searchInput) {
+        searchInput.value = '';
+    }
+    loadDashboard();
+}
+
+// Funções de busca
+function searchDashboard(query) {
+    console.log('Buscando no dashboard:', query);
+    if (query.trim() === '') {
+        // Limpar timeout se existir
+        clearTimeout(window.dashboardSearchTimeout);
+        loadDashboard();
+        return;
+    }
+    
+    // Adicionar um pequeno delay para evitar muitas requisições
+    clearTimeout(window.dashboardSearchTimeout);
+    window.dashboardSearchTimeout = setTimeout(() => {
+        loadDashboardWithSearch(query);
+    }, 300);
+}
+
+async function loadDashboardWithSearch(search) {
+    try {
+        console.log('Fazendo busca no dashboard:', search);
+        
+        // Mostrar indicador de carregamento em todas as seções
+        const contractsContainer = document.getElementById('active-contracts-list');
+        const activitiesContainer = document.getElementById('recent-activities-list');
+        
+        contractsContainer.innerHTML = '<div class="no-data">Buscando contratos...</div>';
+        activitiesContainer.innerHTML = '<div class="no-data">Buscando atividades...</div>';
+        
+        const response = await fetch(`/dashboard?search=${encodeURIComponent(search)}`, {
+            headers: {
+                'Authorization': `Bearer ${currentToken}`
+            }
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            console.log('Dados recebidos do dashboard:', data);
+            
+            // Atualizar apenas as seções que mudam com a busca
+            displayActiveContracts(data.activeContracts);
+            displayRecentActivities(data.recentActivities);
+            
+            // Não atualizar as estatísticas durante a busca para evitar piscar
+        } else {
+            console.error('Erro ao buscar no dashboard:', response.status);
+            const errorData = await response.json();
+            console.error('Erro detalhado:', errorData);
+            contractsContainer.innerHTML = '<div class="no-data">Erro ao buscar. Tente novamente.</div>';
+            activitiesContainer.innerHTML = '<div class="no-data">Erro ao buscar. Tente novamente.</div>';
+        }
+    } catch (error) {
+        console.error('Erro de conexão:', error);
+        const contractsContainer = document.getElementById('active-contracts-list');
+        const activitiesContainer = document.getElementById('recent-activities-list');
+        contractsContainer.innerHTML = '<div class="no-data">Erro de conexão. Tente novamente.</div>';
+        activitiesContainer.innerHTML = '<div class="no-data">Erro de conexão. Tente novamente.</div>';
+    }
+}
+
+function searchClients(query) {
+    console.log('Buscando clientes:', query);
+    if (query.trim() === '') {
+        // Limpar timeout se existir
+        clearTimeout(window.clientsSearchTimeout);
+        loadClients();
+        return;
+    }
+    
+    // Adicionar um pequeno delay para evitar muitas requisições
+    clearTimeout(window.clientsSearchTimeout);
+    window.clientsSearchTimeout = setTimeout(() => {
+        loadClientsWithSearch(query);
+    }, 300);
+}
+
+async function loadClientsWithSearch(search) {
+    try {
+        console.log('Fazendo busca de clientes:', search);
+        
+        // Mostrar indicador de carregamento
+        const container = document.getElementById('clients-list');
+        container.innerHTML = '<div class="no-data">Buscando clientes...</div>';
+        
+        const response = await fetch(`/clients?search=${encodeURIComponent(search)}`, {
+            headers: {
+                'Authorization': `Bearer ${currentToken}`
+            }
+        });
+        
+        if (response.ok) {
+            const clients = await response.json();
+            console.log('Clientes encontrados:', clients);
+            displayClients(clients);
+        } else {
+            console.error('Erro ao buscar clientes:', response.status);
+            const errorData = await response.json();
+            console.error('Erro detalhado:', errorData);
+            container.innerHTML = '<div class="no-data">Erro ao buscar. Tente novamente.</div>';
+        }
+    } catch (error) {
+        console.error('Erro de conexão:', error);
+        const container = document.getElementById('clients-list');
+        container.innerHTML = '<div class="no-data">Erro de conexão. Tente novamente.</div>';
+    }
+}
+
+function searchContracts(query) {
+    console.log('Buscando contratos:', query);
+    if (query.trim() === '') {
+        // Limpar timeout se existir
+        clearTimeout(window.contractsSearchTimeout);
+        loadContracts();
+        return;
+    }
+    
+    // Adicionar um pequeno delay para evitar muitas requisições
+    clearTimeout(window.contractsSearchTimeout);
+    window.contractsSearchTimeout = setTimeout(() => {
+        loadContractsWithSearch(query);
+    }, 300);
+}
+
+async function loadContractsWithSearch(search) {
+    try {
+        console.log('Fazendo busca de contratos:', search);
+        
+        // Mostrar indicador de carregamento
+        const container = document.getElementById('contracts-list');
+        container.innerHTML = '<div class="no-data">Buscando contratos...</div>';
+        
+        const response = await fetch(`/contracts?search=${encodeURIComponent(search)}`, {
+            headers: {
+                'Authorization': `Bearer ${currentToken}`
+            }
+        });
+        
+        if (response.ok) {
+            const contracts = await response.json();
+            console.log('Contratos encontrados:', contracts);
+            displayContracts(contracts);
+        } else {
+            console.error('Erro ao buscar contratos:', response.status);
+            const errorData = await response.json();
+            console.error('Erro detalhado:', errorData);
+            container.innerHTML = '<div class="no-data">Erro ao buscar. Tente novamente.</div>';
+        }
+    } catch (error) {
+        console.error('Erro de conexão:', error);
+        const container = document.getElementById('contracts-list');
+        container.innerHTML = '<div class="no-data">Erro de conexão. Tente novamente.</div>';
+    }
 }

@@ -7,17 +7,37 @@ import { ActivityLogger } from '../services/activityLogger';
 export const contractsRouter = Router();
 
 const upsertSchema = z.object({
-  title: z.string().min(1),
+  name: z.string().min(1, 'Nome é obrigatório'),
   description: z.string().optional(),
-  status: z.enum(['DRAFT', 'ACTIVE', 'CANCELLED']).optional(),
-  clientId: z.number().int(),
+  status: z.enum(['DRAFT', 'ACTIVE', 'EXPIRING', 'EXPIRED']).optional(),
+  value: z.union([z.number().positive('Valor deve ser positivo'), z.string().transform((val) => parseFloat(val)).refine((val) => !isNaN(val) && val > 0, 'Valor deve ser um número positivo')]),
+  expirationDate: z.string().optional().transform((val) => val ? new Date(val + 'T00:00:00') : null),
+  fileUrl: z.string().optional(),
+  fileName: z.string().optional(),
+  fileType: z.string().optional(),
+  clientId: z.union([z.number().int('ID do cliente deve ser um número inteiro'), z.string().transform((val) => parseInt(val)).refine((val) => !isNaN(val) && val > 0, 'ID do cliente deve ser um número válido')]),
 });
 
 // CRUD completo para funcionários
 contractsRouter.use(authenticate);
 
-contractsRouter.get('/', requireRole('EMPLOYEE'), async (_req, res) => {
-  const contracts = await prisma.contract.findMany({ include: { client: true }, orderBy: { id: 'desc' } });
+contractsRouter.get('/', requireRole('EMPLOYEE'), async (req, res) => {
+  const { search } = req.query;
+  
+  let whereClause = {};
+  if (search) {
+    whereClause = {
+      name: {
+        contains: search as string
+      }
+    };
+  }
+  
+  const contracts = await prisma.contract.findMany({ 
+    where: whereClause,
+    include: { client: true }, 
+    orderBy: { id: 'desc' } 
+  });
   res.json(contracts);
 });
 
@@ -42,45 +62,120 @@ contractsRouter.get('/:id', requireRole('EMPLOYEE'), async (req, res) => {
 });
 
 contractsRouter.post('/', requireRole('EMPLOYEE'), async (req, res) => {
-  const parse = upsertSchema.safeParse(req.body);
-  if (!parse.success) return res.status(400).json(parse.error.format());
-  const { title, description, status, clientId } = parse.data;
-  const client = await prisma.client.findUnique({ where: { id: clientId } });
-  if (!client) return res.status(404).json({ message: 'Cliente não encontrado' });
-  const contract = await prisma.contract.create({ data: { title, description, status, clientId, employeeId: req.user!.id } });
-  
-  // Registrar atividade
-  await ActivityLogger.log({
-    action: 'CREATE',
-    entityType: 'CONTRACT',
-    entityId: contract.id,
-    description: `Contrato "${title}" foi criado pelo funcionário ${req.user!.id} para o cliente ${client.name}`,
-    userId: req.user!.id,
-    userRole: 'EMPLOYEE',
-    userEmail: req.user!.email || 'unknown'
-  });
-  
-  res.status(201).json(contract);
+  try {
+    console.log('Dados recebidos:', req.body);
+    
+    const parse = upsertSchema.safeParse(req.body);
+    if (!parse.success) {
+      console.log('Erro de validação:', parse.error.format());
+      return res.status(400).json({ 
+        message: 'Dados inválidos', 
+        errors: parse.error.format() 
+      });
+    }
+    
+    const { name, description, status, value, expirationDate, fileUrl, fileName, fileType, clientId } = parse.data;
+    
+    // Verificar se o cliente existe
+    const client = await prisma.client.findUnique({ where: { id: clientId } });
+    if (!client) {
+      return res.status(404).json({ message: 'Cliente não encontrado' });
+    }
+    
+    // Criar o contrato
+    const contract = await prisma.contract.create({ 
+      data: { 
+        name, 
+        description, 
+        status: status || 'DRAFT', 
+        value: value, 
+        expirationDate, 
+        fileUrl, 
+        fileName, 
+        fileType, 
+        clientId, 
+        employeeId: req.user!.id 
+      } 
+    });
+    
+    // Registrar atividade (não bloquear se falhar)
+    try {
+      await ActivityLogger.log({
+        action: 'CREATE',
+        entityType: 'CONTRACT',
+        entityId: contract.id,
+        description: `Contrato "${name}" foi criado pelo funcionário ${req.user!.id} para o cliente ${client.name}`,
+        userId: req.user!.id,
+        userRole: 'EMPLOYEE',
+        userEmail: req.user!.email || 'unknown'
+      });
+    } catch (logError) {
+      console.error('Erro ao registrar atividade:', logError);
+      // Não falhar a operação principal por causa do log
+    }
+    
+    res.status(201).json(contract);
+  } catch (error) {
+    console.error('Erro ao criar contrato:', error);
+    res.status(500).json({ 
+      message: 'Erro interno do servidor',
+      error: process.env.NODE_ENV === 'development' ? (error as Error).message : undefined
+    });
+  }
 });
 
 contractsRouter.put('/:id', requireRole('EMPLOYEE'), async (req, res) => {
-  const id = Number(req.params.id);
-  const parse = upsertSchema.partial({ clientId: true }).safeParse(req.body);
-  if (!parse.success) return res.status(400).json(parse.error.format());
-  const updated = await prisma.contract.update({ where: { id }, data: parse.data });
-  
-  // Registrar atividade
-  await ActivityLogger.log({
-    action: 'UPDATE',
-    entityType: 'CONTRACT',
-    entityId: id,
-    description: `Contrato "${updated.title}" foi atualizado pelo funcionário ${req.user!.id}`,
-    userId: req.user!.id,
-    userRole: 'EMPLOYEE',
-    userEmail: req.user!.email || 'unknown'
-  });
-  
-  res.json(updated);
+  try {
+    const id = Number(req.params.id);
+    
+    // Verificar se o contrato existe
+    const existingContract = await prisma.contract.findUnique({ where: { id } });
+    if (!existingContract) {
+      return res.status(404).json({ message: 'Contrato não encontrado' });
+    }
+    
+    const parse = upsertSchema.partial({ clientId: true }).safeParse(req.body);
+    if (!parse.success) {
+      return res.status(400).json({ 
+        message: 'Dados inválidos', 
+        errors: parse.error.format() 
+      });
+    }
+    
+    // Processar dados de atualização
+    const updateData: any = { ...parse.data };
+    
+    // Processar valor se fornecido
+    if (updateData.value) {
+      updateData.value = updateData.value;
+    }
+    
+    // Remover clientId se não for fornecido para evitar erro de tipo
+    if (!updateData.clientId) {
+      delete updateData.clientId;
+    }
+    
+    const updated = await prisma.contract.update({ where: { id }, data: updateData });
+    
+    // Registrar atividade
+    await ActivityLogger.log({
+      action: 'UPDATE',
+      entityType: 'CONTRACT',
+      entityId: id,
+      description: `Contrato "${updated.name}" foi atualizado pelo funcionário ${req.user!.id}`,
+      userId: req.user!.id,
+      userRole: 'EMPLOYEE',
+      userEmail: req.user!.email || 'unknown'
+    });
+    
+    res.json(updated);
+  } catch (error) {
+    console.error('Erro ao atualizar contrato:', error);
+    res.status(500).json({ 
+      message: 'Erro interno do servidor',
+      error: process.env.NODE_ENV === 'development' ? (error as Error).message : undefined
+    });
+  }
 });
 
 contractsRouter.delete('/:id', requireRole('EMPLOYEE'), async (req, res) => {
@@ -97,7 +192,7 @@ contractsRouter.delete('/:id', requireRole('EMPLOYEE'), async (req, res) => {
       action: 'DELETE',
       entityType: 'CONTRACT',
       entityId: id,
-      description: `Contrato "${contract.title}" foi excluído pelo funcionário ${req.user!.id}`,
+      description: `Contrato "${contract.name}" foi excluído pelo funcionário ${req.user!.id}`,
       userId: req.user!.id,
       userRole: 'EMPLOYEE',
       userEmail: req.user!.email || 'unknown'

@@ -8,8 +8,22 @@ export const clientsRouter = Router();
 
 clientsRouter.use(authenticate, requireRole('EMPLOYEE'));
 
-clientsRouter.get('/', async (_req, res) => {
-  const clients = await prisma.client.findMany({ orderBy: { id: 'desc' } });
+clientsRouter.get('/', async (req, res) => {
+  const { search } = req.query;
+  
+  let whereClause = {};
+  if (search) {
+    whereClause = {
+      name: {
+        contains: search as string
+      }
+    };
+  }
+  
+  const clients = await prisma.client.findMany({ 
+    where: whereClause,
+    orderBy: { id: 'desc' } 
+  });
   res.json(clients.map(c => ({ id: c.id, name: c.name, email: c.email, createdById: c.createdById })));
 });
 

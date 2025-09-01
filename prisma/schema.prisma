@@ -1,9 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
   output   = "../generated/prisma"
@@ -40,9 +37,14 @@ model Client {
 
 model Contract {
   id            Int       @id @default(autoincrement())
-  title         String
+  name          String
   description   String?
   status        ContractStatus @default(DRAFT)
+  value         Float
+  expirationDate DateTime? // Data de expiração do contrato (apenas data)
+  fileUrl       String?   // URL do arquivo do contrato (PDF/Imagem)
+  fileName      String?   // Nome original do arquivo
+  fileType      String?   // Tipo do arquivo (pdf, jpg, png, etc.)
   employeeId    Int
   clientId      Int
   createdAt     DateTime  @default(now())
@@ -54,7 +56,8 @@ model Contract {
 enum ContractStatus {
   DRAFT
   ACTIVE
-  CANCELLED
+  EXPIRING
+  EXPIRED
 }
 
 model ActivityLog {
@@ -68,3 +71,4 @@ model ActivityLog {
   userEmail   String        // Email do usuário que executou a ação
   createdAt   DateTime      @default(now())
 }
+

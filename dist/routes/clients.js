@@ -41,8 +41,20 @@ const zod_1 = require("zod");
 const activityLogger_1 = require("../services/activityLogger");
 exports.clientsRouter = (0, express_1.Router)();
 exports.clientsRouter.use(auth_1.authenticate, (0, auth_1.requireRole)('EMPLOYEE'));
-exports.clientsRouter.get('/', async (_req, res) => {
-    const clients = await prisma_1.prisma.client.findMany({ orderBy: { id: 'desc' } });
+exports.clientsRouter.get('/', async (req, res) => {
+    const { search } = req.query;
+    let whereClause = {};
+    if (search) {
+        whereClause = {
+            name: {
+                contains: search
+            }
+        };
+    }
+    const clients = await prisma_1.prisma.client.findMany({
+        where: whereClause,
+        orderBy: { id: 'desc' }
+    });
     res.json(clients.map(c => ({ id: c.id, name: c.name, email: c.email, createdById: c.createdById })));
 });
 exports.clientsRouter.get('/:id', async (req, res) => {

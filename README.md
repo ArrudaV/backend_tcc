@@ -1,36 +1,78 @@
-# 🏢 Sistema de Gestão de Contratos (DGIA)
+# DGIA - Sistema de Gestão de Contratos
 
-Sistema completo para gerenciamento de contratos com autenticação de funcionários e clientes, CRUD completo e relatórios detalhados.
+Sistema completo de gestão de contratos com suporte a upload de arquivos PDF e imagens.
 
-## 🚀 Funcionalidades
+## Funcionalidades
 
-- ✅ **Autenticação** de funcionários e clientes
-- ✅ **CRUD completo** de clientes e contratos
-- ✅ **Relatórios** e histórico de atividades
-- ✅ **Interface web** responsiva
-- ✅ **Validação** de senhas fortes
-- ✅ **Logs automáticos** de todas as operações
+### Para Funcionários
+- ✅ Dashboard com estatísticas em tempo real
+- ✅ Gestão completa de clientes (CRUD)
+- ✅ Gestão completa de contratos (CRUD)
+- ✅ Upload de arquivos PDF e imagens para contratos
+- ✅ Relatórios e histórico de atividades
+- ✅ Busca avançada em todas as seções
 
-## 🛠️ Tecnologias
+### Para Clientes
+- ✅ Visualização dos próprios contratos
+- ✅ Download de arquivos de contratos
+- ✅ Interface simplificada e intuitiva
 
-- **Backend**: Node.js, Express.js, TypeScript
-- **Database**: MySQL com Prisma ORM
-- **Frontend**: HTML, CSS, JavaScript puro
-- **Autenticação**: JWT + bcrypt
-- **Validação**: Zod
+## Principais Melhorias Implementadas
 
-## 📦 Instalação Local
+### 1. Correção do Bug do Nome Undefined
+- ✅ Corrigido o problema onde o nome do contrato aparecia como "undefined" na visualização do cliente
+- ✅ Agora o nome do contrato é exibido corretamente
 
-### Pré-requisitos
-- Node.js 18+
-- MySQL 8.0+
-- npm ou yarn
+### 2. Remoção da Data de Criação
+- ✅ Removido o campo obrigatório de data de vencimento
+- ✅ Simplificação do processo de criação de contratos
 
-### Passos
+### 3. Upload de Arquivos
+- ✅ Suporte para upload de PDFs e imagens (JPG, PNG, GIF)
+- ✅ Limite de tamanho: 10MB por arquivo
+- ✅ Validação de tipos de arquivo
+- ✅ Preview do arquivo selecionado
+- ✅ Download direto dos arquivos pelos clientes
+
+### 4. Data de Expiração de Contratos
+- ✅ Campo opcional para definir data de expiração
+- ✅ Apenas data (sem horas) para simplificar
+- ✅ Exibição da data de expiração em todas as visualizações
+- ✅ Contratos expirando nos relatórios (30 dias)
+
+### 5. Redirecionamento Automático
+- ✅ Login automático após cadastro de funcionário
+- ✅ Redirecionamento direto para o dashboard
+- ✅ Experiência mais fluida para novos usuários
+
+## Tecnologias Utilizadas
+
+- **Backend**: Node.js, Express, TypeScript
+- **Banco de Dados**: MySQL com Prisma ORM
+- **Frontend**: HTML, CSS, JavaScript vanilla
+- **Upload de Arquivos**: Multer
+- **Autenticação**: JWT
+
+## Estrutura do Projeto
+
+```
+dgia/
+├── src/                    # Código fonte TypeScript
+│   ├── routes/            # Rotas da API
+│   ├── middlewares/       # Middlewares (autenticação)
+│   ├── services/          # Serviços (logger de atividades)
+│   └── lib/              # Configurações (Prisma)
+├── public/               # Frontend (HTML, CSS, JS)
+├── uploads/              # Arquivos uploadados
+├── prisma/              # Schema e migrações do banco
+└── dist/                # Código compilado
+```
+
+## Instalação e Configuração
 
 1. **Clone o repositório**
 ```bash
-git clone <seu-repositorio>
+git clone <url-do-repositorio>
 cd dgia
 ```
 
@@ -41,140 +83,97 @@ npm install
 
 3. **Configure o banco de dados**
 ```bash
-# Copie o arquivo de exemplo
-cp env.example .env
+# Configure a variável DATABASE_URL no arquivo .env
+# Exemplo: DATABASE_URL="mysql://usuario:senha@localhost:3306/dgia"
 
-# Edite o .env com suas credenciais do MySQL
-DATABASE_URL="mysql://root:sua_senha@localhost:3306/dgia"
-JWT_SECRET="sua-chave-secreta-aqui"
+# Execute as migrações
+npx prisma migrate dev
 ```
 
-4. **Execute as migrações**
+4. **Compile o projeto**
 ```bash
-npx prisma migrate dev
+npm run build
 ```
 
 5. **Inicie o servidor**
 ```bash
-npm run dev
+npm start
 ```
 
-6. **Acesse a aplicação**
-```
-http://localhost:3000
-```
+O sistema estará disponível em: `http://localhost:3000`
 
-## 🌐 Deploy na Internet
+## Uso do Sistema
 
-### Opção 1: Render (Recomendado)
+### Login como Funcionário
+1. Acesse a interface web
+2. Selecione "Funcionário" no tipo de usuário
+3. Use as credenciais de um funcionário cadastrado
+4. Após o login, será redirecionado automaticamente para o dashboard
 
-1. **Crie uma conta** em [render.com](https://render.com)
-2. **Conecte seu GitHub** e selecione o repositório
-3. **Configure o serviço**:
-   - **Name**: dgia-contracts
-   - **Environment**: Node
-   - **Build Command**: `npm install && npm run build`
-   - **Start Command**: `npm start`
+### Cadastro de Funcionário
+1. Acesse a interface web
+2. Vá para a aba "Cadastro"
+3. Preencha os dados (nome, email, senha forte)
+4. Após o cadastro, será logado automaticamente e redirecionado para o dashboard
 
-4. **Configure as variáveis de ambiente**:
-   ```
-   DATABASE_URL=sua_url_do_banco
-   JWT_SECRET=sua_chave_secreta
-   NODE_ENV=production
-   ```
+### Login como Cliente
+1. Acesse a interface web
+2. Selecione "Cliente" no tipo de usuário
+3. Use as credenciais fornecidas pelo funcionário
 
-5. **Deploy automático** a cada push no GitHub
+### Criação de Contratos com Arquivos
+1. Acesse a seção "Contratos" como funcionário
+2. Clique em "Novo Contrato"
+3. Preencha os dados básicos
+4. Defina a data de expiração (opcional)
+5. Selecione um arquivo PDF ou imagem
+6. Salve o contrato
 
-### Opção 2: Railway
+### Download de Arquivos (Clientes)
+1. Faça login como cliente
+2. Na lista de contratos, clique no link "📄 Baixar Contrato"
+3. O arquivo será aberto em uma nova aba
 
-1. **Acesse** [railway.app](https://railway.app)
-2. **Conecte GitHub** e selecione o projeto
-3. **Adicione banco MySQL** no Railway
-4. **Configure variáveis** de ambiente
-5. **Deploy automático**
+## API Endpoints
 
-### Opção 3: Heroku
+### Autenticação
+- `POST /auth/employee/login` - Login de funcionário
+- `POST /auth/client/login` - Login de cliente
+- `POST /auth/employee/register` - Cadastro de funcionário
 
-1. **Instale Heroku CLI**
-2. **Crie app**: `heroku create dgia-contracts`
-3. **Configure banco**: `heroku addons:create jawsdb:kitefin`
-4. **Configure variáveis**:
-   ```bash
-   heroku config:set JWT_SECRET=sua_chave
-   heroku config:set NODE_ENV=production
-   ```
-5. **Deploy**: `git push heroku main`
+### Contratos
+- `GET /contracts` - Listar contratos (funcionários)
+- `GET /contracts/my` - Listar contratos do cliente
+- `POST /contracts` - Criar contrato
+- `PUT /contracts/:id` - Atualizar contrato
+- `DELETE /contracts/:id` - Excluir contrato
 
-## 📊 Banco de Dados
+### Upload
+- `POST /upload` - Upload de arquivo de contrato
 
-### Opções para Produção
+### Relatórios
+- `GET /reports/statistics` - Estatísticas gerais
+- `GET /reports/activities` - Histórico de atividades
 
-1. **PlanetScale** (MySQL serverless)
-2. **Railway MySQL**
-3. **AWS RDS**
-4. **Google Cloud SQL**
+## Variáveis de Ambiente
 
-### Configuração
+Crie um arquivo `.env` na raiz do projeto:
 
-```bash
-# Aplicar migrações em produção
-npm run db:migrate
-
-# Reset do banco (cuidado!)
-npx prisma migrate reset
-```
-
-## 🔧 Scripts Disponíveis
-
-```bash
-npm run dev          # Desenvolvimento
-npm run build        # Build para produção
-npm start           # Iniciar em produção
-npm run db:migrate  # Aplicar migrações
+```env
+DATABASE_URL="mysql://usuario:senha@localhost:3306/dgia"
+JWT_SECRET="sua-chave-secreta-jwt"
+PORT=3000
+NODE_ENV=development
 ```
 
-## 📱 Uso da Aplicação
+## Contribuição
 
-### Funcionário
-1. **Cadastre-se** ou faça login
-2. **Crie clientes** no sistema
-3. **Crie contratos** vinculados aos clientes
-4. **Visualize relatórios** de atividades
-
-### Cliente
-1. **Faça login** com credenciais fornecidas
-2. **Visualize** seus contratos
-3. **Acompanhe** status e atualizações
-
-## 🔒 Segurança
-
-- ✅ Senhas criptografadas com bcrypt
-- ✅ JWT para autenticação
-- ✅ Validação de entrada com Zod
-- ✅ CORS configurado
-- ✅ Logs de auditoria
-
-## 📈 Monitoramento
-
-- **Health Check**: `/health`
-- **Logs**: Todas as atividades são registradas
-- **Relatórios**: Dashboard completo de estatísticas
-
-## 🤝 Contribuição
-
-1. Fork o projeto
-2. Crie uma branch: `git checkout -b feature/nova-funcionalidade`
-3. Commit: `git commit -m 'Adiciona nova funcionalidade'`
-4. Push: `git push origin feature/nova-funcionalidade`
+1. Faça um fork do projeto
+2. Crie uma branch para sua feature
+3. Commit suas mudanças
+4. Push para a branch
 5. Abra um Pull Request
 
-## 📄 Licença
+## Licença
 
-Este projeto está sob a licença ISC.
-
-## 🆘 Suporte
-
-Para dúvidas ou problemas:
-- Abra uma issue no GitHub
-- Consulte a documentação do Prisma
-- Verifique os logs da aplicação
+Este projeto está sob a licença MIT.

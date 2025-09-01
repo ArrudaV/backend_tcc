@@ -41,7 +41,6 @@
                     <label>Senha:</label>
                     <div class="password-input">
                         <input type="password" id="login-password" required>
-                        <button type="button" class="toggle-password" onclick="togglePassword('login-password')">👁️</button>
                     </div>
                 </div>
                 <button onclick="login()">Entrar</button>
@@ -61,7 +60,6 @@
                     <label>Senha:</label>
                     <div class="password-input">
                         <input type="password" id="register-password" required>
-                        <button type="button" class="toggle-password" onclick="togglePassword('register-password')">👁️</button>
                     </div>
                 </div>
                 <button onclick="register()">Cadastrar</button>
@@ -71,16 +69,65 @@
         <!-- Dashboard do Funcionário -->
         <div id="employee-dashboard" class="screen hidden">
             <div class="dashboard-tabs">
-                <button class="tab-btn active" onclick="showEmployeeTab('clients')">Clientes</button>
+                <button class="tab-btn active" onclick="showEmployeeTab('dashboard')">Dashboard</button>
+                <button class="tab-btn" onclick="showEmployeeTab('clients')">Clientes</button>
                 <button class="tab-btn" onclick="showEmployeeTab('contracts')">Contratos</button>
                 <button class="tab-btn" onclick="showEmployeeTab('reports')">Relatórios</button>
             </div>
 
+            <!-- Dashboard Principal -->
+            <div id="dashboard-tab" class="tab-content">
+                <div class="section-header">
+                    <h2>Dashboard</h2>
+                    <div class="header-actions">
+                        <div class="search-container">
+                            <input type="text" id="dashboard-search" placeholder="Buscar contratos ou clientes..." onkeyup="searchDashboard(this.value)">
+                            <button class="search-btn" onclick="searchDashboard(document.getElementById('dashboard-search').value)">
+                                <span>🔍</span>
+                            </button>
+                        </div>
+                        <button onclick="refreshDashboard()" class="btn-secondary">Atualizar</button>
+                    </div>
+                </div>
+                
+                <!-- Estatísticas -->
+                <div class="stats-section">
+                    <h3>Estatísticas Gerais</h3>
+                    <div id="dashboard-stats" class="stats-grid">
+                        <!-- Estatísticas serão carregadas aqui -->
+                    </div>
+                </div>
+                
+                <!-- Contratos Ativos -->
+                <div class="contracts-section">
+                    <h3>Contratos Ativos</h3>
+                    <div id="active-contracts-list" class="contracts-grid">
+                        <!-- Contratos ativos serão carregados aqui -->
+                    </div>
+                </div>
+                
+                <!-- Atividades Recentes -->
+                <div class="activities-section">
+                    <h3>Atividades Recentes</h3>
+                    <div id="recent-activities-list" class="activities-container">
+                        <!-- Atividades recentes serão carregadas aqui -->
+                    </div>
+                </div>
+            </div>
+
             <!-- Gestão de Clientes -->
-            <div id="clients-tab" class="tab-content">
+            <div id="clients-tab" class="tab-content hidden">
                 <div class="section-header">
                     <h2>Gestão de Clientes</h2>
-                    <button onclick="showClientForm()">Novo Cliente</button>
+                    <div class="header-actions">
+                        <div class="search-container">
+                            <input type="text" id="clients-search" placeholder="Buscar clientes por nome..." onkeyup="searchClients(this.value)">
+                            <button class="search-btn" onclick="searchClients(document.getElementById('clients-search').value)">
+                                <span>🔍</span>
+                            </button>
+                        </div>
+                        <button onclick="showClientForm()">Novo Cliente</button>
+                    </div>
                 </div>
                 
                 <div id="client-form" class="form-modal hidden">
@@ -99,7 +146,6 @@
                             <label>Senha:</label>
                             <div class="password-input">
                                 <input type="password" id="client-password" required>
-                                <button type="button" class="toggle-password" onclick="togglePassword('client-password')">👁️</button>
                             </div>
                         </div>
                         <div class="form-actions">
@@ -118,7 +164,15 @@
             <div id="contracts-tab" class="tab-content hidden">
                 <div class="section-header">
                     <h2>Gestão de Contratos</h2>
-                    <button onclick="showContractForm()">Novo Contrato</button>
+                    <div class="header-actions">
+                        <div class="search-container">
+                            <input type="text" id="contracts-search" placeholder="Buscar contratos por nome..." onkeyup="searchContracts(this.value)">
+                            <button class="search-btn" onclick="searchContracts(document.getElementById('contracts-search').value)">
+                                <span>🔍</span>
+                            </button>
+                        </div>
+                        <button onclick="showContractForm()">Novo Contrato</button>
+                    </div>
                 </div>
 
                 <div id="contract-form" class="form-modal hidden">
@@ -126,8 +180,8 @@
                         <h3 id="contract-form-title">Novo Contrato</h3>
                         <input type="hidden" id="contract-id" value="">
                         <div class="form-group">
-                            <label>Título:</label>
-                            <input type="text" id="contract-title" required>
+                            <label>Nome:</label>
+                            <input type="text" id="contract-name" required>
                         </div>
                         <div class="form-group">
                             <label>Descrição:</label>
@@ -140,11 +194,27 @@
                             </select>
                         </div>
                         <div class="form-group">
+                            <label>Valor (R$):</label>
+                            <input type="number" id="contract-value" step="0.01" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Data de Expiração:</label>
+                            <input type="date" id="contract-expiration-date">
+                            <small>Opcional - Data em que o contrato expira</small>
+                        </div>
+                        <div class="form-group">
+                            <label>Arquivo do Contrato (PDF ou Imagem):</label>
+                            <input type="file" id="contract-file" accept=".pdf,.jpg,.jpeg,.png,.gif" onchange="handleFileSelect(this)">
+                            <small>Formatos aceitos: PDF, JPG, JPEG, PNG, GIF (máx. 10MB)</small>
+                            <div id="file-preview" class="file-preview hidden"></div>
+                        </div>
+                        <div class="form-group">
                             <label>Status:</label>
                             <select id="contract-status">
                                 <option value="DRAFT">Rascunho</option>
                                 <option value="ACTIVE">Ativo</option>
-                                <option value="CANCELLED">Cancelado</option>
+                                <option value="EXPIRING">Expirando</option>
+                                <option value="EXPIRED">Expirado</option>
                             </select>
                         </div>
                         <div class="form-actions">

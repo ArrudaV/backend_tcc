@@ -43,6 +43,10 @@ reportsRouter.get('/my-activities', async (req, res) => {
 // Relatório de estatísticas gerais (apenas funcionários)
 reportsRouter.get('/statistics', requireRole('EMPLOYEE'), async (req, res) => {
   try {
+    // Calcular contratos expirando (expira em 30 dias ou menos)
+    const thirtyDaysFromNow = new Date();
+    thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
+    
     const [
       totalEmployees,
       totalClients,
@@ -50,6 +54,7 @@ reportsRouter.get('/statistics', requireRole('EMPLOYEE'), async (req, res) => {
       activeContracts,
       draftContracts,
       cancelledContracts,
+      expiringContracts,
       recentActivities
     ] = await Promise.all([
       prisma.employee.count(),
@@ -57,7 +62,16 @@ reportsRouter.get('/statistics', requireRole('EMPLOYEE'), async (req, res) => {
       prisma.contract.count(),
       prisma.contract.count({ where: { status: 'ACTIVE' } }),
       prisma.contract.count({ where: { status: 'DRAFT' } }),
-      prisma.contract.count({ where: { status: 'CANCELLED' } }),
+      prisma.contract.count({ where: { status: 'EXPIRED' } }),
+      prisma.contract.count({ 
+        where: { 
+          status: 'ACTIVE',
+          expirationDate: {
+            not: null,
+            lte: thirtyDaysFromNow
+          }
+        } 
+      }),
       prisma.activityLog.count({ where: { createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } } })
     ]);
 
@@ -68,7 +82,8 @@ reportsRouter.get('/statistics', requireRole('EMPLOYEE'), async (req, res) => {
         total: totalContracts,
         active: activeContracts,
         draft: draftContracts,
-        cancelled: cancelledContracts
+        cancelled: cancelledContracts,
+        expiring: expiringContracts
       },
       recentActivities
     });

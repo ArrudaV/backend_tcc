@@ -29,6 +29,8 @@ export class ActivityLogger {
       });
     } catch (error) {
       console.error('Erro ao registrar atividade:', error);
+      // Não vamos falhar a operação principal por causa do log
+      // Apenas registramos o erro
     }
   }
 
