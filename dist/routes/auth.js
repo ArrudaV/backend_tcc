@@ -63,7 +63,15 @@ exports.authRouter.post('/employee/login', async (req, res) => {
         userRole: 'EMPLOYEE',
         userEmail: email
     });
-    res.json({ token });
+    res.json({
+        token,
+        user: {
+            id: employee.id,
+            name: employee.name,
+            email: employee.email,
+            role: 'EMPLOYEE'
+        }
+    });
 });
 const registerClientSchema = zod_1.z.object({
     name: zod_1.z.string().min(1),
@@ -115,6 +123,14 @@ exports.authRouter.post('/client/login', async (req, res) => {
         userRole: 'CLIENT',
         userEmail: email
     });
-    res.json({ token });
+    res.json({
+        token,
+        user: {
+            id: client.id,
+            name: client.name,
+            email: client.email,
+            role: 'CLIENT'
+        }
+    });
 });
 //# sourceMappingURL=auth.js.map

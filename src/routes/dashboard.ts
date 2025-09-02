@@ -22,10 +22,6 @@ router.get('/', authenticate, requireEmployee, async (req: Request, res: Respons
     const activeContracts = await prisma.contract.count({
       where: { status: 'ACTIVE' }
     });
-    const totalClients = await prisma.client.count();
-    const draftContracts = await prisma.contract.count({
-      where: { status: 'DRAFT' }
-    });
     const expiringContracts = await prisma.contract.count({
       where: { status: 'EXPIRING' }
     });
@@ -33,13 +29,13 @@ router.get('/', authenticate, requireEmployee, async (req: Request, res: Respons
       where: { status: 'EXPIRED' }
     });
 
-    // Buscar contratos ativos com informações do cliente
-    let activeContractsList;
+    // Buscar contratos expirando com informações do cliente
+    let expiringContractsList;
     if (search) {
       // Busca por nome do contrato ou nome do cliente
-      activeContractsList = await prisma.contract.findMany({
+      expiringContractsList = await prisma.contract.findMany({
         where: {
-          status: 'ACTIVE',
+          status: 'EXPIRING',
           OR: [
             {
               name: {
@@ -65,13 +61,13 @@ router.get('/', authenticate, requireEmployee, async (req: Request, res: Respons
           }
         },
         orderBy: {
-          createdAt: 'desc'
+          expirationDate: 'asc' // Ordenar por data de expiração (mais próximos primeiro)
         },
         take: 10
       });
     } else {
-      activeContractsList = await prisma.contract.findMany({
-        where: { status: 'ACTIVE' },
+      expiringContractsList = await prisma.contract.findMany({
+        where: { status: 'EXPIRING' },
         include: {
           client: {
             select: {
@@ -82,31 +78,22 @@ router.get('/', authenticate, requireEmployee, async (req: Request, res: Respons
           }
         },
         orderBy: {
-          createdAt: 'desc'
+          expirationDate: 'asc' // Ordenar por data de expiração (mais próximos primeiro)
         },
-        take: 10 // Limitar a 10 contratos mais recentes
+        take: 10 // Limitar a 10 contratos mais próximos de expirar
       });
     }
 
-    // Buscar atividades recentes
-    const recentActivities = await prisma.activityLog.findMany({
-      orderBy: {
-        createdAt: 'desc'
-      },
-      take: 5
-    });
+
 
     res.json({
       statistics: {
         totalContracts,
         activeContracts,
-        totalClients,
-        draftContracts,
         expiringContracts,
         expiredContracts
       },
-      activeContracts: activeContractsList,
-      recentActivities
+      expiringContracts: expiringContractsList
     });
   } catch (error) {
     console.error('Erro ao carregar dashboard:', error);

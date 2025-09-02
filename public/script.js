@@ -4,13 +4,19 @@ let currentToken = null;
 
 // Inicialização
 document.addEventListener('DOMContentLoaded', function() {
+    console.log('🔍 Debug - DOMContentLoaded disparado');
+    
     // Verificar se há token salvo
     const savedToken = localStorage.getItem('token');
     const savedUser = localStorage.getItem('user');
     
+    console.log('🔍 Debug - Token salvo:', savedToken ? 'Sim' : 'Não');
+    console.log('🔍 Debug - Usuário salvo:', savedUser);
+    
     if (savedToken && savedUser) {
         currentToken = savedToken;
         currentUser = JSON.parse(savedUser);
+        console.log('🔍 Debug - Usuário carregado do localStorage:', currentUser);
         showDashboard();
     }
     
@@ -20,7 +26,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Função para configurar validação de senha
 function setupPasswordValidation() {
-    const passwordInputs = ['register-password', 'client-password'];
+    const passwordInputs = ['register-password', 'client-password', 'login-password'];
     
     passwordInputs.forEach(inputId => {
         const input = document.getElementById(inputId);
@@ -29,6 +35,29 @@ function setupPasswordValidation() {
             input.addEventListener('blur', () => validatePassword(inputId));
         }
     });
+}
+
+
+
+// Função para alternar visibilidade da senha
+function togglePasswordVisibility(inputId) {
+    const input = document.getElementById(inputId);
+    const button = input.nextElementSibling;
+    const svg = button.querySelector('svg');
+    
+    if (input.type === 'password') {
+        // Mostrar senha
+        input.type = 'text';
+        button.title = 'Ocultar senha';
+        // Ícone de olho fechado
+        svg.innerHTML = '<path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/>';
+    } else {
+        // Ocultar senha
+        input.type = 'password';
+        button.title = 'Mostrar senha';
+        // Ícone de olho aberto
+        svg.innerHTML = '<path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>';
+    }
 }
 
 // Função para validar senha forte
@@ -194,7 +223,27 @@ async function login() {
         
         if (response.ok) {
             currentToken = data.token;
-            currentUser = { email, role: type === 'employee' ? 'EMPLOYEE' : 'CLIENT' };
+            console.log('🔍 Debug - Dados recebidos do login:', data);
+            
+            // Verificar se o backend retornou dados do usuário
+            if (data.user) {
+                console.log('🔍 Debug - Dados do usuário encontrados:', data.user);
+                currentUser = {
+                    id: data.user.id,
+                    name: data.user.name,
+                    email: data.user.email,
+                    role: data.user.role
+                };
+            } else {
+                console.log('🔍 Debug - Dados do usuário NÃO encontrados, usando fallback');
+                // Fallback: usar email e role
+                currentUser = { 
+                    email, 
+                    role: type === 'employee' ? 'EMPLOYEE' : 'CLIENT' 
+                };
+            }
+            
+            console.log('🔍 Debug - currentUser final:', currentUser);
             
             // Salvar no localStorage
             localStorage.setItem('token', currentToken);
@@ -252,7 +301,24 @@ async function register() {
                 
                 if (loginResponse.ok) {
                     currentToken = loginData.token;
-                    currentUser = { email, role: 'EMPLOYEE' };
+                    console.log('🔍 Debug - Dados recebidos do login após registro:', loginData);
+                    
+                    // Verificar se o backend retornou dados do usuário
+                    if (loginData.user) {
+                        console.log('🔍 Debug - Dados do usuário encontrados após registro:', loginData.user);
+                        currentUser = {
+                            id: loginData.user.id,
+                            name: loginData.user.name,
+                            email: loginData.user.email,
+                            role: loginData.user.role
+                        };
+                    } else {
+                        console.log('🔍 Debug - Dados do usuário NÃO encontrados após registro, usando fallback');
+                        // Fallback: usar email e role
+                        currentUser = { email, role: 'EMPLOYEE' };
+                    }
+                    
+                    console.log('🔍 Debug - currentUser final após registro:', currentUser);
                     
                     // Salvar no localStorage
                     localStorage.setItem('token', currentToken);
@@ -296,16 +362,28 @@ function showDashboard() {
     document.getElementById('auth-screen').classList.add('hidden');
     document.getElementById('user-info').classList.remove('hidden');
     
+    console.log('🔍 Debug - showDashboard chamada com currentUser:', currentUser);
+    
     if (currentUser.role === 'EMPLOYEE') {
         document.getElementById('employee-dashboard').classList.remove('hidden');
         document.getElementById('client-dashboard').classList.add('hidden');
-        document.getElementById('user-name').textContent = currentUser.email;
+        
+        const userNameElement = document.getElementById('user-name');
+        const displayName = currentUser.name || currentUser.email;
+        console.log('🔍 Debug - Exibindo nome do funcionário:', displayName);
+        userNameElement.textContent = displayName;
+        
         document.getElementById('user-role').textContent = 'Funcionário';
         loadDashboard();
     } else {
         document.getElementById('client-dashboard').classList.remove('hidden');
         document.getElementById('employee-dashboard').classList.add('hidden');
-        document.getElementById('user-name').textContent = currentUser.email;
+        
+        const userNameElement = document.getElementById('user-name');
+        const displayName = currentUser.name || currentUser.email;
+        console.log('🔍 Debug - Exibindo nome do cliente:', displayName);
+        userNameElement.textContent = displayName;
+        
         document.getElementById('user-role').textContent = 'Cliente';
         loadClientContracts();
     }
@@ -1083,8 +1161,7 @@ async function loadDashboard() {
         if (response.ok) {
             const data = await response.json();
             displayDashboardStats(data.statistics);
-            displayActiveContracts(data.activeContracts);
-            displayRecentActivities(data.recentActivities);
+            displayExpiringContracts(data.expiringContracts || []);
         } else {
             console.error('Erro ao carregar dashboard');
         }
@@ -1106,29 +1183,21 @@ function displayDashboardStats(stats) {
             <div class="stat-label">Contratos Ativos</div>
         </div>
         <div class="stat-card">
-            <div class="stat-number">${stats.totalClients}</div>
-            <div class="stat-label">Total de Clientes</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-number">${stats.draftContracts}</div>
-            <div class="stat-label">Contratos em Rascunho</div>
-        </div>
-        <div class="stat-card">
             <div class="stat-number">${stats.expiringContracts || 0}</div>
             <div class="stat-label">Contratos Expirando</div>
         </div>
         <div class="stat-card">
             <div class="stat-number">${stats.expiredContracts}</div>
-            <div class="stat-label">Contratos Expirados</div>
+            <div class="stat-label">Contratos Cancelados</div>
         </div>
     `;
 }
 
-function displayActiveContracts(contracts) {
+function displayExpiringContracts(contracts) {
     const container = document.getElementById('active-contracts-list');
     
     if (contracts.length === 0) {
-        container.innerHTML = '<div class="no-data">Nenhum contrato ativo encontrado</div>';
+        container.innerHTML = '<div class="no-data">Nenhum contrato expirando encontrado</div>';
         return;
     }
     
@@ -1136,7 +1205,7 @@ function displayActiveContracts(contracts) {
         <div class="contract-card">
             <div class="contract-header">
                 <div class="contract-title">${contract.name}</div>
-                <span class="contract-status active">Ativo</span>
+                <span class="contract-status expiring">Expirando</span>
             </div>
             <div class="contract-client">
                 <strong>Cliente:</strong> ${contract.client.name} (${contract.client.email})
@@ -1161,31 +1230,7 @@ function displayActiveContracts(contracts) {
     `).join('');
 }
 
-function displayRecentActivities(activities) {
-    const container = document.getElementById('recent-activities-list');
-    
-    if (activities.length === 0) {
-        container.innerHTML = '<div class="no-data">Nenhuma atividade recente</div>';
-        return;
-    }
-    
-    container.innerHTML = activities.map(activity => `
-        <div class="activity-item">
-            <div class="activity-content">
-                <div class="activity-description">
-                    <span class="activity-badge ${activity.action.toLowerCase()}">${getActionText(activity.action)}</span>
-                    ${activity.description}
-                </div>
-                <div class="activity-meta">
-                    <strong>Usuário:</strong> ${activity.user?.name || activity.user?.email || 'Sistema'}
-                </div>
-            </div>
-            <div class="activity-time">
-                ${new Date(activity.createdAt).toLocaleString('pt-BR')}
-            </div>
-        </div>
-    `).join('');
-}
+
 
 function refreshDashboard() {
     // Limpar campo de busca
@@ -1217,12 +1262,10 @@ async function loadDashboardWithSearch(search) {
     try {
         console.log('Fazendo busca no dashboard:', search);
         
-        // Mostrar indicador de carregamento em todas as seções
+        // Mostrar indicador de carregamento na seção de contratos
         const contractsContainer = document.getElementById('active-contracts-list');
-        const activitiesContainer = document.getElementById('recent-activities-list');
         
         contractsContainer.innerHTML = '<div class="no-data">Buscando contratos...</div>';
-        activitiesContainer.innerHTML = '<div class="no-data">Buscando atividades...</div>';
         
         const response = await fetch(`/dashboard?search=${encodeURIComponent(search)}`, {
             headers: {
@@ -1235,8 +1278,7 @@ async function loadDashboardWithSearch(search) {
             console.log('Dados recebidos do dashboard:', data);
             
             // Atualizar apenas as seções que mudam com a busca
-            displayActiveContracts(data.activeContracts);
-            displayRecentActivities(data.recentActivities);
+            displayExpiringContracts(data.expiringContracts || []);
             
             // Não atualizar as estatísticas durante a busca para evitar piscar
         } else {
@@ -1244,14 +1286,11 @@ async function loadDashboardWithSearch(search) {
             const errorData = await response.json();
             console.error('Erro detalhado:', errorData);
             contractsContainer.innerHTML = '<div class="no-data">Erro ao buscar. Tente novamente.</div>';
-            activitiesContainer.innerHTML = '<div class="no-data">Erro ao buscar. Tente novamente.</div>';
         }
     } catch (error) {
         console.error('Erro de conexão:', error);
         const contractsContainer = document.getElementById('active-contracts-list');
-        const activitiesContainer = document.getElementById('recent-activities-list');
         contractsContainer.innerHTML = '<div class="no-data">Erro de conexão. Tente novamente.</div>';
-        activitiesContainer.innerHTML = '<div class="no-data">Erro de conexão. Tente novamente.</div>';
     }
 }
 

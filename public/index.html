@@ -37,12 +37,17 @@
                     <label>Email:</label>
                     <input type="email" id="login-email" required>
                 </div>
-                <div class="form-group">
-                    <label>Senha:</label>
-                    <div class="password-input">
-                        <input type="password" id="login-password" required>
-                    </div>
-                </div>
+                                        <div class="form-group">
+                            <label>Senha:</label>
+                            <div class="password-input">
+                                <input type="password" id="login-password" required>
+                                <button type="button" class="password-toggle-native" onclick="togglePasswordVisibility('login-password')" title="Mostrar senha">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.73-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3-3-1.34-3-3-3z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
                 <button onclick="login()">Entrar</button>
             </div>
 
@@ -56,12 +61,17 @@
                     <label>Email:</label>
                     <input type="email" id="register-email" required>
                 </div>
-                <div class="form-group">
-                    <label>Senha:</label>
-                    <div class="password-input">
-                        <input type="password" id="register-password" required>
-                    </div>
-                </div>
+                                        <div class="form-group">
+                            <label>Senha:</label>
+                            <div class="password-input">
+                                <input type="password" id="register-password" required>
+                                <button type="button" class="password-toggle-native" onclick="togglePasswordVisibility('register-password')" title="Mostrar senha">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
                 <button onclick="register()">Cadastrar</button>
             </div>
         </div>
@@ -86,7 +96,6 @@
                                 <span>🔍</span>
                             </button>
                         </div>
-                        <button onclick="refreshDashboard()" class="btn-secondary">Atualizar</button>
                     </div>
                 </div>
                 
@@ -98,21 +107,15 @@
                     </div>
                 </div>
                 
-                <!-- Contratos Ativos -->
+                <!-- Contratos Expirando -->
                 <div class="contracts-section">
-                    <h3>Contratos Ativos</h3>
+                    <h3>Contratos Expirando</h3>
                     <div id="active-contracts-list" class="contracts-grid">
-                        <!-- Contratos ativos serão carregados aqui -->
+                        <!-- Contratos expirando serão carregados aqui -->
                     </div>
                 </div>
                 
-                <!-- Atividades Recentes -->
-                <div class="activities-section">
-                    <h3>Atividades Recentes</h3>
-                    <div id="recent-activities-list" class="activities-container">
-                        <!-- Atividades recentes serão carregadas aqui -->
-                    </div>
-                </div>
+
             </div>
 
             <!-- Gestão de Clientes -->
@@ -146,6 +149,11 @@
                             <label>Senha:</label>
                             <div class="password-input">
                                 <input type="password" id="client-password" required>
+                                <button type="button" class="password-toggle-native" onclick="togglePasswordVisibility('client-password')" title="Mostrar senha">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.73-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3-3-1.34-3-3-3z"/>
+                                    </svg>
+                                </button>
                             </div>
                         </div>
                         <div class="form-actions">
@@ -262,7 +270,6 @@
                             <option value="UPDATE">Atualização</option>
                             <option value="DELETE">Exclusão</option>
                             <option value="LOGIN">Login</option>
-                            <option value="LOGOUT">Logout</option>
                         </select>
                         <select id="activity-entity-filter">
                             <option value="">Todas as entidades</option>

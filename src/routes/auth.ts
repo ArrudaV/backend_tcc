@@ -61,7 +61,15 @@ authRouter.post('/employee/login', async (req, res) => {
     userEmail: email
   });
   
-  res.json({ token });
+  res.json({ 
+    token,
+    user: {
+      id: employee.id,
+      name: employee.name,
+      email: employee.email,
+      role: 'EMPLOYEE'
+    }
+  });
 });
 
 const registerClientSchema = z.object({
@@ -115,7 +123,15 @@ authRouter.post('/client/login', async (req, res) => {
     userEmail: email
   });
   
-  res.json({ token });
+  res.json({ 
+    token,
+    user: {
+      id: client.id,
+      name: client.name,
+      email: client.email,
+      role: 'CLIENT'
+    }
+  });
 });
 
 

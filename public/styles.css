@@ -74,6 +74,8 @@ header h1 {
     display: flex;
     margin-bottom: 30px;
     border-bottom: 2px solid #e2e8f0;
+    flex-wrap: wrap;
+    gap: 5px;
 }
 
 .tab-btn {
@@ -85,6 +87,8 @@ header h1 {
     color: #718096;
     border-bottom: 3px solid transparent;
     transition: all 0.3s ease;
+    white-space: nowrap;
+    min-width: fit-content;
 }
 
 .tab-btn.active {
@@ -153,7 +157,41 @@ header h1 {
 }
 
 .password-input input {
-    padding-right: 50px;
+    padding-right: 45px;
+}
+
+/* Botão de visualizar senha personalizado */
+.password-toggle-native {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 4px;
+    color: #718096;
+    transition: all 0.2s ease;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.password-toggle-native:hover {
+    background-color: rgba(0, 0, 0, 0.1);
+    color: #4a5568;
+}
+
+.password-toggle-native:focus {
+    outline: 2px solid #4c51bf;
+    outline-offset: 2px;
+}
+
+.password-toggle-native svg {
+    width: 16px;
+    height: 16px;
 }
 
 button {
@@ -892,5 +930,39 @@ button:hover {
     
     .list-item .actions {
         flex-direction: column;
+    }
+    
+    /* Tabs responsivas */
+    .auth-tabs, .dashboard-tabs {
+        justify-content: center;
+        gap: 2px;
+    }
+    
+    .tab-btn {
+        padding: 12px 20px;
+        font-size: 14px;
+        flex: 1;
+        min-width: auto;
+        text-align: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .auth-tabs, .dashboard-tabs {
+        flex-direction: column;
+        gap: 0;
+    }
+    
+    .tab-btn {
+        padding: 15px 20px;
+        font-size: 16px;
+        border-bottom: none;
+        border-left: 3px solid transparent;
+        border-radius: 0;
+    }
+    
+    .tab-btn.active {
+        border-left-color: #4c51bf;
+        border-bottom-color: transparent;
     }
 }
