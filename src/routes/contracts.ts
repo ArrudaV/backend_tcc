@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma';
 import { authenticate, requireRole } from '../middlewares/auth';
 import { z } from 'zod';
 import { ActivityLogger } from '../services/activityLogger';
+import { ContractStatusService } from '../services/contractStatusService';
 
 export const contractsRouter = Router();
 
@@ -10,6 +11,7 @@ const upsertSchema = z.object({
   name: z.string().min(1, 'Nome é obrigatório'),
   description: z.string().optional(),
   status: z.enum(['DRAFT', 'ACTIVE', 'EXPIRING', 'EXPIRED']).optional(),
+  autoStatus: z.boolean().optional(),
   value: z.union([z.number().positive('Valor deve ser positivo'), z.string().transform((val) => parseFloat(val)).refine((val) => !isNaN(val) && val > 0, 'Valor deve ser um número positivo')]),
   expirationDate: z.string().optional().transform((val) => val ? new Date(val + 'T00:00:00') : null),
   fileUrl: z.string().optional(),
@@ -38,7 +40,22 @@ contractsRouter.get('/', requireRole('EMPLOYEE'), async (req, res) => {
     include: { client: true }, 
     orderBy: { id: 'desc' } 
   });
-  res.json(contracts);
+
+  // Atualizar status automaticamente para contratos com autoStatus = true
+  for (const contract of contracts) {
+    if (contract.autoStatus && contract.expirationDate) {
+      await ContractStatusService.updateContractStatus(contract.id);
+    }
+  }
+
+  // Buscar contratos atualizados
+  const updatedContracts = await prisma.contract.findMany({ 
+    where: whereClause,
+    include: { client: true }, 
+    orderBy: { id: 'desc' } 
+  });
+
+  res.json(updatedContracts);
 });
 
 // Cliente visualiza apenas os próprios contratos
@@ -74,7 +91,9 @@ contractsRouter.post('/', requireRole('EMPLOYEE'), async (req, res) => {
       });
     }
     
-    const { name, description, status, value, expirationDate, fileUrl, fileName, fileType, clientId } = parse.data;
+    const { name, description, status, autoStatus, value, expirationDate, fileUrl, fileName, fileType, clientId } = parse.data;
+    
+    console.log('🔍 Debug - Dados recebidos:', { name, description, status, autoStatus, value, expirationDate, clientId });
     
     // Verificar se o cliente existe
     const client = await prisma.client.findUnique({ where: { id: clientId } });
@@ -82,12 +101,29 @@ contractsRouter.post('/', requireRole('EMPLOYEE'), async (req, res) => {
       return res.status(404).json({ message: 'Cliente não encontrado' });
     }
     
+    // Calcular status inicial baseado no autoStatus e data de expiração
+    let initialStatus = status || 'DRAFT';
+    console.log('🔍 Debug - Status inicial antes do cálculo:', initialStatus);
+    console.log('🔍 Debug - autoStatus:', autoStatus);
+    console.log('🔍 Debug - expirationDate:', expirationDate);
+    
+    if (autoStatus && expirationDate) {
+      console.log('🔍 Debug - Calculando status automático...');
+      const calculatedStatus = ContractStatusService.calculateContractStatus(expirationDate);
+      console.log('🔍 Debug - Status calculado:', calculatedStatus);
+      if (calculatedStatus) {
+        initialStatus = calculatedStatus;
+        console.log('🔍 Debug - Status final após cálculo:', initialStatus);
+      }
+    }
+    
     // Criar o contrato
     const contract = await prisma.contract.create({ 
       data: { 
         name, 
         description, 
-        status: status || 'DRAFT', 
+        status: initialStatus, 
+        autoStatus: autoStatus ?? true, // Padrão é true se não especificado
         value: value, 
         expirationDate, 
         fileUrl, 
@@ -150,6 +186,14 @@ contractsRouter.put('/:id', requireRole('EMPLOYEE'), async (req, res) => {
       updateData.value = updateData.value;
     }
     
+    // Calcular status automaticamente se autoStatus estiver ativo
+    if (updateData.autoStatus && updateData.expirationDate) {
+      const calculatedStatus = ContractStatusService.calculateContractStatus(updateData.expirationDate);
+      if (calculatedStatus) {
+        updateData.status = calculatedStatus;
+      }
+    }
+    
     // Remover clientId se não for fornecido para evitar erro de tipo
     if (!updateData.clientId) {
       delete updateData.clientId;
@@ -200,4 +244,18 @@ contractsRouter.delete('/:id', requireRole('EMPLOYEE'), async (req, res) => {
   }
   
   res.status(204).send();
+});
+
+// Rota para atualizar status de todos os contratos automaticamente
+contractsRouter.post('/update-statuses', requireRole('EMPLOYEE'), async (req, res) => {
+  try {
+    await ContractStatusService.updateAllContractStatuses();
+    res.json({ message: 'Status de todos os contratos atualizados com sucesso' });
+  } catch (error) {
+    console.error('Erro ao atualizar status dos contratos:', error);
+    res.status(500).json({ 
+      message: 'Erro ao atualizar status dos contratos',
+      error: process.env.NODE_ENV === 'development' ? (error as Error).message : undefined
+    });
+  }
 });

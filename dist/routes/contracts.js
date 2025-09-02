@@ -6,11 +6,13 @@ const prisma_1 = require("../lib/prisma");
 const auth_1 = require("../middlewares/auth");
 const zod_1 = require("zod");
 const activityLogger_1 = require("../services/activityLogger");
+const contractStatusService_1 = require("../services/contractStatusService");
 exports.contractsRouter = (0, express_1.Router)();
 const upsertSchema = zod_1.z.object({
     name: zod_1.z.string().min(1, 'Nome é obrigatório'),
     description: zod_1.z.string().optional(),
     status: zod_1.z.enum(['DRAFT', 'ACTIVE', 'EXPIRING', 'EXPIRED']).optional(),
+    autoStatus: zod_1.z.boolean().optional(),
     value: zod_1.z.union([zod_1.z.number().positive('Valor deve ser positivo'), zod_1.z.string().transform((val) => parseFloat(val)).refine((val) => !isNaN(val) && val > 0, 'Valor deve ser um número positivo')]),
     expirationDate: zod_1.z.string().optional().transform((val) => val ? new Date(val + 'T00:00:00') : null),
     fileUrl: zod_1.z.string().optional(),
@@ -35,7 +37,19 @@ exports.contractsRouter.get('/', (0, auth_1.requireRole)('EMPLOYEE'), async (req
         include: { client: true },
         orderBy: { id: 'desc' }
     });
-    res.json(contracts);
+    // Atualizar status automaticamente para contratos com autoStatus = true
+    for (const contract of contracts) {
+        if (contract.autoStatus && contract.expirationDate) {
+            await contractStatusService_1.ContractStatusService.updateContractStatus(contract.id);
+        }
+    }
+    // Buscar contratos atualizados
+    const updatedContracts = await prisma_1.prisma.contract.findMany({
+        where: whereClause,
+        include: { client: true },
+        orderBy: { id: 'desc' }
+    });
+    res.json(updatedContracts);
 });
 // Cliente visualiza apenas os próprios contratos
 exports.contractsRouter.get('/my', (0, auth_1.requireRole)('CLIENT'), async (req, res) => {
@@ -67,18 +81,34 @@ exports.contractsRouter.post('/', (0, auth_1.requireRole)('EMPLOYEE'), async (re
                 errors: parse.error.format()
             });
         }
-        const { name, description, status, value, expirationDate, fileUrl, fileName, fileType, clientId } = parse.data;
+        const { name, description, status, autoStatus, value, expirationDate, fileUrl, fileName, fileType, clientId } = parse.data;
+        console.log('🔍 Debug - Dados recebidos:', { name, description, status, autoStatus, value, expirationDate, clientId });
         // Verificar se o cliente existe
         const client = await prisma_1.prisma.client.findUnique({ where: { id: clientId } });
         if (!client) {
             return res.status(404).json({ message: 'Cliente não encontrado' });
+        }
+        // Calcular status inicial baseado no autoStatus e data de expiração
+        let initialStatus = status || 'DRAFT';
+        console.log('🔍 Debug - Status inicial antes do cálculo:', initialStatus);
+        console.log('🔍 Debug - autoStatus:', autoStatus);
+        console.log('🔍 Debug - expirationDate:', expirationDate);
+        if (autoStatus && expirationDate) {
+            console.log('🔍 Debug - Calculando status automático...');
+            const calculatedStatus = contractStatusService_1.ContractStatusService.calculateContractStatus(expirationDate);
+            console.log('🔍 Debug - Status calculado:', calculatedStatus);
+            if (calculatedStatus) {
+                initialStatus = calculatedStatus;
+                console.log('🔍 Debug - Status final após cálculo:', initialStatus);
+            }
         }
         // Criar o contrato
         const contract = await prisma_1.prisma.contract.create({
             data: {
                 name,
                 description,
-                status: status || 'DRAFT',
+                status: initialStatus,
+                autoStatus: autoStatus ?? true, // Padrão é true se não especificado
                 value: value,
                 expirationDate,
                 fileUrl,
@@ -135,6 +165,13 @@ exports.contractsRouter.put('/:id', (0, auth_1.requireRole)('EMPLOYEE'), async (
         if (updateData.value) {
             updateData.value = updateData.value;
         }
+        // Calcular status automaticamente se autoStatus estiver ativo
+        if (updateData.autoStatus && updateData.expirationDate) {
+            const calculatedStatus = contractStatusService_1.ContractStatusService.calculateContractStatus(updateData.expirationDate);
+            if (calculatedStatus) {
+                updateData.status = calculatedStatus;
+            }
+        }
         // Remover clientId se não for fornecido para evitar erro de tipo
         if (!updateData.clientId) {
             delete updateData.clientId;
@@ -178,5 +215,19 @@ exports.contractsRouter.delete('/:id', (0, auth_1.requireRole)('EMPLOYEE'), asyn
         });
     }
     res.status(204).send();
+});
+// Rota para atualizar status de todos os contratos automaticamente
+exports.contractsRouter.post('/update-statuses', (0, auth_1.requireRole)('EMPLOYEE'), async (req, res) => {
+    try {
+        await contractStatusService_1.ContractStatusService.updateAllContractStatuses();
+        res.json({ message: 'Status de todos os contratos atualizados com sucesso' });
+    }
+    catch (error) {
+        console.error('Erro ao atualizar status dos contratos:', error);
+        res.status(500).json({
+            message: 'Erro ao atualizar status dos contratos',
+            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
+    }
 });
 //# sourceMappingURL=contracts.js.map

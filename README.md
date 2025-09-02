@@ -174,6 +174,3 @@ NODE_ENV=development
 4. Push para a branch
 5. Abra um Pull Request
 
-## Licença
-
-Este projeto está sob a licença MIT.

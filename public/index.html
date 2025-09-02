@@ -9,7 +9,7 @@
 <body>
     <div class="container">
         <header>
-            <h1>DGIA - Gestão de Contratos</h1>
+            <h1>DG - Gestão de Contratos</h1>
             <div id="user-info" class="hidden">
                 <span id="user-name"></span>
                 <span id="user-role"></span>
@@ -203,10 +203,12 @@
                             <small>Opcional - Data em que o contrato expira</small>
                         </div>
                         <div class="form-group">
-                            <label>Arquivo do Contrato (PDF ou Imagem):</label>
-                            <input type="file" id="contract-file" accept=".pdf,.jpg,.jpeg,.png,.gif" onchange="handleFileSelect(this)">
-                            <small>Formatos aceitos: PDF, JPG, JPEG, PNG, GIF (máx. 10MB)</small>
-                            <div id="file-preview" class="file-preview hidden"></div>
+                            <label>Status Automático:</label>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="contract-auto-status" checked>
+                                <label for="contract-auto-status">Atualizar status automaticamente baseado na data de expiração</label>
+                            </div>
+                            <small>Se marcado, o status será atualizado automaticamente: Ativo (>15 dias), Expirando (≤15 dias), Expirado (após vencimento)</small>
                         </div>
                         <div class="form-group">
                             <label>Status:</label>
@@ -216,6 +218,13 @@
                                 <option value="EXPIRING">Expirando</option>
                                 <option value="EXPIRED">Expirado</option>
                             </select>
+                            <small id="status-help-text">Selecione o status do contrato</small>
+                        </div>
+                        <div class="form-group">
+                            <label>Arquivo do Contrato (PDF ou Imagem):</label>
+                            <input type="file" id="contract-file" accept=".pdf,.jpg,.jpeg,.png,.gif" onchange="handleFileSelect(this)">
+                            <small>Formatos aceitos: PDF, JPG, JPEG, PNG, GIF (máx. 10MB)</small>
+                            <div id="file-preview" class="file-preview hidden"></div>
                         </div>
                         <div class="form-actions">
                             <button onclick="saveContract()" id="contract-save-btn">Criar</button>

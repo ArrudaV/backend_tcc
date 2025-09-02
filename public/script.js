@@ -572,15 +572,21 @@ function clearContractForm() {
     document.getElementById('contract-file').value = '';
     document.getElementById('contract-status').value = 'DRAFT';
     document.getElementById('contract-id').value = '';
+    document.getElementById('contract-auto-status').checked = true;
     
     // Limpar preview do arquivo
     const filePreview = document.getElementById('file-preview');
     filePreview.innerHTML = '';
     filePreview.classList.add('hidden');
+    
+    // Atualizar texto de ajuda do status
+    updateStatusHelpText();
 }
 
 async function loadContractData(contractId) {
     try {
+        console.log('🔍 Debug - Carregando dados do contrato:', contractId);
+        
         const response = await fetch(`/contracts/${contractId}`, {
             headers: {
                 'Authorization': `Bearer ${currentToken}`
@@ -589,11 +595,21 @@ async function loadContractData(contractId) {
         
         if (response.ok) {
             const contract = await response.json();
+            console.log('🔍 Debug - Dados do contrato recebidos:', contract);
+            
+            // Primeiro carregar os clientes para garantir que o select esteja populado
+            await loadClientsForContract();
+            
+            // Agora preencher os campos
             document.getElementById('contract-name').value = contract.name;
             document.getElementById('contract-description').value = contract.description || '';
             document.getElementById('contract-value').value = contract.value;
             document.getElementById('contract-status').value = contract.status;
             document.getElementById('contract-client').value = contract.clientId;
+            document.getElementById('contract-auto-status').checked = contract.autoStatus !== false;
+            
+            console.log('🔍 Debug - Cliente selecionado:', contract.clientId);
+            console.log('🔍 Debug - autoStatus:', contract.autoStatus);
             
             // Definir data de expiração se existir
             if (contract.expirationDate) {
@@ -612,6 +628,11 @@ async function loadContractData(contractId) {
                 `;
                 filePreview.classList.remove('hidden');
             }
+            
+            // Atualizar texto de ajuda do status
+            updateStatusHelpText();
+            
+            console.log('🔍 Debug - Dados carregados com sucesso');
         }
     } catch (error) {
         console.error('Erro ao carregar dados do contrato:', error);
@@ -629,17 +650,17 @@ async function saveContract() {
     
     // Validações básicas
     if (!name) {
-        alert('Nome do contrato é obrigatório');
+        showNotification('Nome do contrato é obrigatório', 'error');
         return;
     }
     
     if (!clientId) {
-        alert('Selecione um cliente');
+        showNotification('Selecione um cliente', 'error');
         return;
     }
     
     if (!valueInput || isNaN(parseFloat(valueInput)) || parseFloat(valueInput) <= 0) {
-        alert('Valor deve ser um número positivo');
+        showNotification('Valor deve ser um número positivo', 'error');
         return;
     }
     
@@ -661,12 +682,12 @@ async function saveContract() {
                 fileData = await uploadResponse.json();
             } else {
                 const errorData = await uploadResponse.json();
-                alert('Erro ao fazer upload do arquivo: ' + (errorData.message || 'Erro desconhecido'));
+                showNotification('Erro ao fazer upload do arquivo: ' + (errorData.message || 'Erro desconhecido'), 'error');
                 return;
             }
         } catch (error) {
             console.error('Erro no upload:', error);
-            alert('Erro ao fazer upload do arquivo. Tente novamente.');
+            showNotification('Erro ao fazer upload do arquivo. Tente novamente.', 'error');
             return;
         }
     }
@@ -675,11 +696,17 @@ async function saveContract() {
         const method = contractId ? 'PUT' : 'POST';
         const url = contractId ? `/contracts/${contractId}` : '/contracts';
         
+        // Obter o valor do checkbox de status automático
+        const autoStatus = document.getElementById('contract-auto-status').checked;
+        console.log('🔍 Debug - autoStatus:', autoStatus);
+        console.log('🔍 Debug - expirationDate:', expirationDate);
+        
         const requestData = {
             name,
             description: description || undefined,
             clientId: parseInt(clientId),
             value,
+            autoStatus: autoStatus,
             status: status || 'DRAFT'
         };
         
@@ -687,6 +714,14 @@ async function saveContract() {
         if (expirationDate) {
             requestData.expirationDate = expirationDate;
         }
+        
+        // Se o status automático estiver ativo, não enviar o status manual
+        if (autoStatus) {
+            console.log('🔍 Debug - Removendo status manual, será calculado automaticamente');
+            delete requestData.status;
+        }
+        
+        console.log('🔍 Debug - requestData final:', requestData);
         
         // Adicionar dados do arquivo se houver upload
         if (fileData) {
@@ -709,7 +744,13 @@ async function saveContract() {
         const data = await response.json();
         
         if (response.ok) {
-            alert(contractId ? 'Contrato atualizado com sucesso!' : 'Contrato criado com sucesso!');
+            // Mostrar mensagem de sucesso específica
+            if (contractId) {
+                showNotification('Contrato atualizado com sucesso!', 'success');
+            } else {
+                showNotification('Contrato criado com sucesso!', 'success');
+            }
+            
             hideContractForm();
             loadContracts();
             currentFileUpload = null; // Limpar arquivo atual
@@ -726,11 +767,11 @@ async function saveContract() {
                 errorMessage = `Erros de validação:\n${errorDetails}`;
             }
             
-            alert(errorMessage);
+            showNotification(`Erro: ${errorMessage}`, 'error');
         }
     } catch (error) {
         console.error('Erro ao salvar contrato:', error);
-        alert('Erro de conexão. Verifique sua internet e tente novamente.');
+        showNotification('Erro de conexão. Verifique sua internet e tente novamente.', 'error');
     }
 }
 
@@ -1307,3 +1348,114 @@ async function loadContractsWithSearch(search) {
         container.innerHTML = '<div class="no-data">Erro de conexão. Tente novamente.</div>';
     }
 }
+
+// Função para atualizar o texto de ajuda do status
+function updateStatusHelpText() {
+    console.log('updateStatusHelpText chamada');
+    
+    const autoStatus = document.getElementById('contract-auto-status');
+    const expirationDate = document.getElementById('contract-expiration-date');
+    const statusHelpText = document.getElementById('status-help-text');
+    const statusSelect = document.getElementById('contract-status');
+    
+    console.log('Elementos encontrados:', {
+        autoStatus: !!autoStatus,
+        expirationDate: !!expirationDate,
+        statusHelpText: !!statusHelpText,
+        statusSelect: !!statusSelect
+    });
+    
+    if (!autoStatus || !expirationDate || !statusHelpText || !statusSelect) {
+        console.log('Alguns elementos não foram encontrados, saindo da função');
+        return;
+    }
+    
+    console.log('Status do checkbox:', autoStatus.checked);
+    console.log('Valor da data:', expirationDate.value);
+    
+    if (autoStatus.checked && expirationDate.value) {
+        console.log('Configurando status automático com data');
+        statusHelpText.textContent = 'Status será atualizado automaticamente baseado na data de expiração';
+        statusSelect.disabled = true;
+        statusSelect.style.opacity = '0.6';
+    } else if (autoStatus.checked && !expirationDate.value) {
+        console.log('Configurando status automático sem data');
+        statusHelpText.textContent = 'Adicione uma data de expiração para ativação automática do status';
+        statusSelect.disabled = true;
+        statusSelect.style.opacity = '0.6';
+    } else {
+        console.log('Configurando status manual');
+        statusHelpText.textContent = 'Selecione o status do contrato manualmente';
+        statusSelect.disabled = false;
+        statusSelect.style.opacity = '1';
+    }
+    
+    console.log('updateStatusHelpText concluída');
+}
+
+// Função para exibir notificações
+function showNotification(message, type = 'info') {
+    // Remover notificações existentes
+    const existingNotifications = document.querySelectorAll('.notification');
+    existingNotifications.forEach(notification => notification.remove());
+    
+    // Criar nova notificação
+    const notification = document.createElement('div');
+    notification.className = `notification ${type}`;
+    notification.textContent = message;
+    
+    // Adicionar ao DOM
+    document.body.appendChild(notification);
+    
+    // Mostrar notificação
+    setTimeout(() => {
+        notification.classList.add('show');
+    }, 100);
+    
+    // Auto-remover após 5 segundos
+    setTimeout(() => {
+        notification.classList.add('hide');
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.parentNode.removeChild(notification);
+            }
+        }, 300);
+    }, 5000);
+    
+    // Permitir fechar ao clicar
+    notification.addEventListener('click', () => {
+        notification.classList.add('hide');
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.parentNode.removeChild(notification);
+            }
+        }, 300);
+    });
+}
+
+// Adicionar event listeners para o controle automático de status
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOMContentLoaded disparado');
+    
+    const autoStatusCheckbox = document.getElementById('contract-auto-status');
+    const expirationDateInput = document.getElementById('contract-expiration-date');
+    
+    console.log('Elementos encontrados no DOMContentLoaded:', {
+        autoStatusCheckbox: !!autoStatusCheckbox,
+        expirationDateInput: !!expirationDateInput
+    });
+    
+    if (autoStatusCheckbox) {
+        console.log('Adicionando event listener para autoStatusCheckbox');
+        autoStatusCheckbox.addEventListener('change', updateStatusHelpText);
+    }
+    
+    if (expirationDateInput) {
+        console.log('Adicionando event listener para expirationDateInput');
+        expirationDateInput.addEventListener('change', updateStatusHelpText);
+    }
+    
+    // Atualizar texto de ajuda inicial
+    console.log('Chamando updateStatusHelpText inicial');
+    updateStatusHelpText();
+});

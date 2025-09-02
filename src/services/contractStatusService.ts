@@ -1,0 +1,95 @@
+import { prisma } from '../lib/prisma';
+
+export class ContractStatusService {
+  /**
+   * Atualiza automaticamente o status de um contrato baseado na data de expiração
+   */
+  static async updateContractStatus(contractId: number): Promise<void> {
+    const contract = await prisma.contract.findUnique({
+      where: { id: contractId }
+    });
+
+    if (!contract || !contract.autoStatus || !contract.expirationDate) {
+      return;
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // Reset para início do dia
+
+    const expirationDate = new Date(contract.expirationDate);
+    expirationDate.setHours(0, 0, 0, 0);
+
+    const daysUntilExpiration = Math.ceil((expirationDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+    let newStatus: 'ACTIVE' | 'EXPIRING' | 'EXPIRED';
+
+    if (daysUntilExpiration < 0) {
+      // Contrato já expirou
+      newStatus = 'EXPIRED';
+    } else if (daysUntilExpiration <= 15) {
+      // Contrato expira em 15 dias ou menos
+      newStatus = 'EXPIRING';
+    } else {
+      // Contrato ainda tem mais de 15 dias
+      newStatus = 'ACTIVE';
+    }
+
+    // Só atualiza se o status mudou
+    if (contract.status !== newStatus) {
+      await prisma.contract.update({
+        where: { id: contractId },
+        data: { status: newStatus }
+      });
+    }
+  }
+
+  /**
+   * Atualiza automaticamente o status de todos os contratos com autoStatus = true
+   */
+  static async updateAllContractStatuses(): Promise<void> {
+    const contracts = await prisma.contract.findMany({
+      where: {
+        autoStatus: true,
+        expirationDate: { not: null }
+      }
+    });
+
+    for (const contract of contracts) {
+      await this.updateContractStatus(contract.id);
+    }
+  }
+
+  /**
+   * Calcula o status que um contrato teria baseado na data de expiração
+   * (sem salvar no banco, apenas para exibição)
+   */
+  static calculateContractStatus(expirationDate: Date | null): 'ACTIVE' | 'EXPIRING' | 'EXPIRED' | null {
+    console.log('🔍 Debug - calculateContractStatus chamada com:', expirationDate);
+    
+    if (!expirationDate) {
+      console.log('🔍 Debug - Sem data de expiração, retornando null');
+      return null;
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const expDate = new Date(expirationDate);
+    expDate.setHours(0, 0, 0, 0);
+
+    const daysUntilExpiration = Math.ceil((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    
+    console.log('🔍 Debug - Dias até expiração:', daysUntilExpiration);
+
+    if (daysUntilExpiration < 0) {
+      console.log('🔍 Debug - Retornando EXPIRED');
+      return 'EXPIRED';
+    } else if (daysUntilExpiration <= 15) {
+      console.log('🔍 Debug - Retornando EXPIRING');
+      return 'EXPIRING';
+    } else {
+      console.log('🔍 Debug - Retornando ACTIVE');
+      return 'ACTIVE';
+    }
+  }
+}
