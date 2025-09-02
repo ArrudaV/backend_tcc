@@ -80,6 +80,32 @@ app.get('/', (_req: Request, res: Response) => {
   res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
+// Middleware de erro para capturar erros do multer
+app.use((error: any, req: Request, res: Response, next: any) => {
+  console.error('🔍 Debug - Erro capturado pelo middleware:', error);
+  
+  if (error instanceof multer.MulterError) {
+    console.error('🔍 Debug - Erro do Multer:', error.code, error.message);
+    
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ message: 'Arquivo muito grande. Tamanho máximo: 10MB.' });
+    }
+    
+    if (error.code === 'LIMIT_FILE_COUNT') {
+      return res.status(400).json({ message: 'Muitos arquivos enviados. Máximo: 1 arquivo.' });
+    }
+    
+    return res.status(400).json({ message: `Erro no upload: ${error.message}` });
+  }
+  
+  if (error.message && error.message.includes('Apenas arquivos PDF e imagens são permitidos')) {
+    return res.status(400).json({ message: error.message });
+  }
+  
+  console.error('🔍 Debug - Erro não tratado:', error);
+  res.status(500).json({ message: 'Erro interno do servidor' });
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`API rodando na porta ${PORT}`);

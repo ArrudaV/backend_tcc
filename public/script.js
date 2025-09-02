@@ -1,30 +1,57 @@
-// Variáveis globais
+/**
+ * SISTEMA DE GESTÃO DE CONTRATOS - FRONTEND
+ * 
+ * Este arquivo contém toda a lógica do frontend para:
+ * - Autenticação de usuários (login/registro)
+ * - Gestão de clientes e contratos
+ * - Dashboard com estatísticas
+ * - Sistema de notificações
+ */
+
+// ========================================
+// VARIÁVEIS GLOBAIS
+// ========================================
+
+/** Usuário atualmente logado no sistema */
 let currentUser = null;
+
+/** Token de autenticação JWT */
 let currentToken = null;
 
-// Inicialização
+// ========================================
+// INICIALIZAÇÃO DO SISTEMA
+// ========================================
+
+/**
+ * Inicializa o sistema quando a página carrega
+ * - Verifica se há usuário logado
+ * - Configura validações de senha
+ * - Mostra dashboard se autenticado
+ */
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('🔍 Debug - DOMContentLoaded disparado');
-    
     // Verificar se há token salvo
     const savedToken = localStorage.getItem('token');
     const savedUser = localStorage.getItem('user');
     
-    console.log('🔍 Debug - Token salvo:', savedToken ? 'Sim' : 'Não');
-    console.log('🔍 Debug - Usuário salvo:', savedUser);
-    
     if (savedToken && savedUser) {
         currentToken = savedToken;
         currentUser = JSON.parse(savedUser);
-        console.log('🔍 Debug - Usuário carregado do localStorage:', currentUser);
         showDashboard();
     }
     
-    // Adicionar listeners para validação de senha
+    // Configurar validações de senha
     setupPasswordValidation();
 });
 
-// Função para configurar validação de senha
+// ========================================
+// FUNÇÕES DE VALIDAÇÃO E UTILIDADES
+// ========================================
+
+/**
+ * Configura a validação de senha para todos os campos de senha
+ * - Adiciona listeners para input e blur
+ * - Valida senha em tempo real
+ */
 function setupPasswordValidation() {
     const passwordInputs = ['register-password', 'client-password', 'login-password'];
     
@@ -37,9 +64,14 @@ function setupPasswordValidation() {
     });
 }
 
-
-
-// Função para alternar visibilidade da senha
+/**
+ * Alterna a visibilidade da senha entre mostrada e oculta
+ * - Muda o tipo do input entre 'password' e 'text'
+ * - Atualiza o ícone do botão (olho aberto/fechado)
+ * - Atualiza o tooltip do botão
+ * 
+ * @param {string} inputId - ID do campo de senha
+ */
 function togglePasswordVisibility(inputId) {
     const input = document.getElementById(inputId);
     const button = input.nextElementSibling;
@@ -60,7 +92,15 @@ function togglePasswordVisibility(inputId) {
     }
 }
 
-// Função para validar senha forte
+/**
+ * Valida se a senha atende aos critérios de segurança
+ * - Verifica comprimento mínimo (8 caracteres)
+ * - Verifica presença de maiúsculas, minúsculas, números e caracteres especiais
+ * - Exibe feedback visual em tempo real
+ * 
+ * @param {string} inputId - ID do campo de senha
+ * @returns {boolean} - true se a senha é válida
+ */
 function validatePassword(inputId) {
     const input = document.getElementById(inputId);
     const password = input.value;
@@ -73,6 +113,7 @@ function validatePassword(inputId) {
     
     if (!password) return true;
     
+    // Critérios de segurança
     const requirements = {
         length: password.length >= 8,
         uppercase: /[A-Z]/.test(password),
@@ -87,6 +128,7 @@ function validatePassword(inputId) {
     let message = '';
     let isValid = false;
     
+    // Determinar força da senha
     if (passed === total) {
         message = '✅ Senha forte!';
         isValid = true;
@@ -98,14 +140,14 @@ function validatePassword(inputId) {
         isValid = false;
     }
     
-    // Adicionar detalhes específicos
+    // Adicionar detalhes específicos dos critérios não atendidos
     if (!requirements.length) message += '\n• Pelo menos 8 caracteres';
     if (!requirements.uppercase) message += '\n• Uma letra maiúscula (A-Z)';
     if (!requirements.lowercase) message += '\n• Uma letra minúscula (a-z)';
     if (!requirements.number) message += '\n• Um número (0-9)';
     if (!requirements.special) message += '\n• Um caractere especial (!@#$%^&*)';
     
-    // Criar elemento de mensagem
+    // Criar e estilizar elemento de mensagem
     const messageElement = document.createElement('div');
     messageElement.className = 'password-message';
     messageElement.style.cssText = `
@@ -117,6 +159,7 @@ function validatePassword(inputId) {
         line-height: 1.4;
     `;
     
+    // Aplicar cores baseadas na força da senha
     if (isValid) {
         messageElement.style.backgroundColor = passed === total ? '#d4edda' : '#fff3cd';
         messageElement.style.color = passed === total ? '#155724' : '#856404';
@@ -149,7 +192,18 @@ function isPasswordValid(password) {
     return passed >= 3; // Mínimo 3 requisitos atendidos
 }
 
-// Funções de navegação
+// ========================================
+// FUNÇÕES DE NAVEGAÇÃO E INTERFACE
+// ========================================
+
+/**
+ * Alterna entre as abas de autenticação (login/registro)
+ * - Esconde todas as abas
+ * - Mostra a aba selecionada
+ * - Atualiza estado visual dos botões
+ * 
+ * @param {string} tabName - Nome da aba ('login' ou 'register')
+ */
 function showTab(tabName) {
     // Esconder todas as abas
     document.querySelectorAll('.tab-content').forEach(tab => {
@@ -168,6 +222,14 @@ function showTab(tabName) {
     event.target.classList.add('active');
 }
 
+/**
+ * Alterna entre as abas do dashboard do funcionário
+ * - Dashboard, Clientes, Contratos, Relatórios
+ * - Carrega dados específicos de cada aba
+ * - Atualiza estado visual dos botões
+ * 
+ * @param {string} tabName - Nome da aba do dashboard
+ */
 function showEmployeeTab(tabName) {
     // Esconder todas as abas do dashboard
     document.querySelectorAll('#employee-dashboard .tab-content').forEach(tab => {
@@ -185,27 +247,41 @@ function showEmployeeTab(tabName) {
     // Adicionar classe active ao botão
     event.target.classList.add('active');
     
-    // Carregar dados da aba
-    if (tabName === 'dashboard') {
-        loadDashboard();
-    } else if (tabName === 'clients') {
-        loadClients();
-    } else if (tabName === 'contracts') {
-        loadContracts();
-    } else if (tabName === 'reports') {
-        loadStatistics();
-        loadActivities();
+    // Carregar dados específicos da aba
+    switch(tabName) {
+        case 'dashboard':
+            loadDashboard();
+            break;
+        case 'clients':
+            loadClients();
+            break;
+        case 'contracts':
+            loadContracts();
+            break;
+        case 'reports':
+            loadStatistics();
+            loadActivities();
+            break;
     }
 }
 
-// Funções de autenticação
+// ========================================
+// FUNÇÕES DE AUTENTICAÇÃO
+// ========================================
+
+/**
+ * Realiza o login do usuário no sistema
+ * - Valida credenciais no backend
+ * - Armazena token e dados do usuário
+ * - Redireciona para dashboard apropriado
+ */
 async function login() {
     const email = document.getElementById('login-email').value;
     const password = document.getElementById('login-password').value;
     const type = document.getElementById('login-type').value;
     
     if (!email || !password) {
-        alert('Preencha todos os campos');
+        showNotification('Preencha todos os campos', 'warning');
         return;
     }
     
@@ -223,11 +299,9 @@ async function login() {
         
         if (response.ok) {
             currentToken = data.token;
-            console.log('🔍 Debug - Dados recebidos do login:', data);
             
             // Verificar se o backend retornou dados do usuário
             if (data.user) {
-                console.log('🔍 Debug - Dados do usuário encontrados:', data.user);
                 currentUser = {
                     id: data.user.id,
                     name: data.user.name,
@@ -235,7 +309,6 @@ async function login() {
                     role: data.user.role
                 };
             } else {
-                console.log('🔍 Debug - Dados do usuário NÃO encontrados, usando fallback');
                 // Fallback: usar email e role
                 currentUser = { 
                     email, 
@@ -243,18 +316,18 @@ async function login() {
                 };
             }
             
-            console.log('🔍 Debug - currentUser final:', currentUser);
-            
             // Salvar no localStorage
             localStorage.setItem('token', currentToken);
             localStorage.setItem('user', JSON.stringify(currentUser));
             
+            // Redirecionar automaticamente para o dashboard
+            showNotification('Login realizado com sucesso! Bem-vindo ao sistema.', 'success');
             showDashboard();
         } else {
-            alert(data.message || 'Erro no login');
+            showNotification(data.message || 'Erro no login', 'error');
         }
     } catch (error) {
-        alert('Erro de conexão');
+        showNotification('Erro de conexão. Verifique sua internet e tente novamente.', 'error');
         console.error(error);
     }
 }
@@ -265,13 +338,13 @@ async function register() {
     const password = document.getElementById('register-password').value;
     
     if (!name || !email || !password) {
-        alert('Preencha todos os campos');
+        showNotification('Preencha todos os campos', 'warning');
         return;
     }
     
     // Validar senha forte
     if (!isPasswordValid(password)) {
-        alert('A senha deve ser mais forte. Verifique as dicas abaixo do campo de senha.');
+        showNotification('A senha deve ser mais forte. Verifique as dicas abaixo do campo de senha.', 'warning');
         return;
     }
     
@@ -301,11 +374,9 @@ async function register() {
                 
                 if (loginResponse.ok) {
                     currentToken = loginData.token;
-                    console.log('🔍 Debug - Dados recebidos do login após registro:', loginData);
                     
                     // Verificar se o backend retornou dados do usuário
                     if (loginData.user) {
-                        console.log('🔍 Debug - Dados do usuário encontrados após registro:', loginData.user);
                         currentUser = {
                             id: loginData.user.id,
                             name: loginData.user.name,
@@ -313,36 +384,40 @@ async function register() {
                             role: loginData.user.role
                         };
                     } else {
-                        console.log('🔍 Debug - Dados do usuário NÃO encontrados após registro, usando fallback');
                         // Fallback: usar email e role
                         currentUser = { email, role: 'EMPLOYEE' };
                     }
-                    
-                    console.log('🔍 Debug - currentUser final após registro:', currentUser);
                     
                     // Salvar no localStorage
                     localStorage.setItem('token', currentToken);
                     localStorage.setItem('user', JSON.stringify(currentUser));
                     
-                    alert('Funcionário cadastrado e logado com sucesso! Bem-vindo ao sistema.');
+                    // Redirecionar automaticamente para o dashboard
+                    showNotification('Funcionário cadastrado e logado com sucesso! Bem-vindo ao sistema.', 'success');
                     showDashboard();
                 } else {
-                    alert('Funcionário cadastrado com sucesso! Faça login manualmente.');
+                    showNotification('Funcionário cadastrado com sucesso! Faça login manualmente.', 'info');
                     showTab('login');
                 }
             } catch (loginError) {
-                alert('Funcionário cadastrado com sucesso! Faça login manualmente.');
+                showNotification('Funcionário cadastrado com sucesso! Faça login manualmente.', 'info');
                 showTab('login');
             }
         } else {
-            alert(data.message || 'Erro no cadastro');
+            showNotification(data.message || 'Erro no cadastro', 'error');
         }
     } catch (error) {
-        alert('Erro de conexão');
+        showNotification('Erro de conexão. Verifique sua internet e tente novamente.', 'error');
         console.error(error);
     }
 }
 
+/**
+ * Realiza o logout do usuário
+ * - Limpa dados da sessão atual
+ * - Remove token e usuário do localStorage
+ * - Retorna para tela de autenticação
+ */
 function logout() {
     currentUser = null;
     currentToken = null;
@@ -351,6 +426,11 @@ function logout() {
     showAuthScreen();
 }
 
+/**
+ * Exibe a tela de autenticação
+ * - Esconde todos os dashboards
+ * - Mostra formulários de login/registro
+ */
 function showAuthScreen() {
     document.getElementById('auth-screen').classList.remove('hidden');
     document.getElementById('employee-dashboard').classList.add('hidden');
@@ -358,11 +438,14 @@ function showAuthScreen() {
     document.getElementById('user-info').classList.add('hidden');
 }
 
+/**
+ * Exibe o dashboard apropriado baseado no tipo de usuário
+ * - Funcionários: Dashboard completo com todas as funcionalidades
+ * - Clientes: Dashboard limitado apenas aos seus contratos
+ */
 function showDashboard() {
     document.getElementById('auth-screen').classList.add('hidden');
     document.getElementById('user-info').classList.remove('hidden');
-    
-    console.log('🔍 Debug - showDashboard chamada com currentUser:', currentUser);
     
     if (currentUser.role === 'EMPLOYEE') {
         document.getElementById('employee-dashboard').classList.remove('hidden');
@@ -370,7 +453,6 @@ function showDashboard() {
         
         const userNameElement = document.getElementById('user-name');
         const displayName = currentUser.name || currentUser.email;
-        console.log('🔍 Debug - Exibindo nome do funcionário:', displayName);
         userNameElement.textContent = displayName;
         
         document.getElementById('user-role').textContent = 'Funcionário';
@@ -381,7 +463,6 @@ function showDashboard() {
         
         const userNameElement = document.getElementById('user-name');
         const displayName = currentUser.name || currentUser.email;
-        console.log('🔍 Debug - Exibindo nome do cliente:', displayName);
         userNameElement.textContent = displayName;
         
         document.getElementById('user-role').textContent = 'Cliente';
@@ -389,7 +470,17 @@ function showDashboard() {
     }
 }
 
-// Funções de clientes
+// ========================================
+// FUNÇÕES DE GESTÃO DE CLIENTES
+// ========================================
+
+/**
+ * Exibe o formulário de cliente
+ * - Modo criação: formulário vazio
+ * - Modo edição: preenche com dados existentes
+ * 
+ * @param {number|null} clientId - ID do cliente para edição, null para criação
+ */
 function showClientForm(clientId = null) {
     document.getElementById('client-form').classList.remove('hidden');
     
@@ -410,11 +501,22 @@ function showClientForm(clientId = null) {
     }
 }
 
+/**
+ * Esconde o formulário de cliente
+ * - Oculta formulário de criação/edição
+ * - Limpa campos para próxima utilização
+ */
 function hideClientForm() {
     document.getElementById('client-form').classList.add('hidden');
     clearClientForm();
 }
 
+/**
+ * Limpa todos os campos do formulário de cliente
+ * - Remove valores dos inputs
+ * - Remove mensagens de validação
+ * - Prepara formulário para novo uso
+ */
 function clearClientForm() {
     document.getElementById('client-name').value = '';
     document.getElementById('client-email').value = '';
@@ -428,6 +530,14 @@ function clearClientForm() {
     }
 }
 
+/**
+ * Carrega dados de um cliente para edição
+ * - Busca cliente específico no backend
+ * - Preenche formulário com dados existentes
+ * - Não carrega senha por segurança
+ * 
+ * @param {number} clientId - ID do cliente a ser editado
+ */
 async function loadClientData(clientId) {
     try {
         const response = await fetch(`/clients/${clientId}`, {
@@ -447,6 +557,12 @@ async function loadClientData(clientId) {
     }
 }
 
+/**
+ * Salva ou atualiza um cliente no sistema
+ * - Valida dados obrigatórios
+ * - Envia para backend via API
+ * - Atualiza interface após sucesso
+ */
 async function saveClient() {
     const clientId = document.getElementById('client-id').value;
     const name = document.getElementById('client-name').value;
@@ -454,18 +570,18 @@ async function saveClient() {
     const password = document.getElementById('client-password').value;
     
     if (!name || !email) {
-        alert('Preencha nome e email');
+        showNotification('Preencha nome e email', 'warning');
         return;
     }
     
     if (!clientId && !password) {
-        alert('Senha é obrigatória na criação');
+        showNotification('Senha é obrigatória na criação', 'warning');
         return;
     }
     
     // Validar senha forte apenas na criação ou quando fornecida
     if ((!clientId || password) && !isPasswordValid(password)) {
-        alert('A senha deve ser mais forte. Verifique as dicas abaixo do campo de senha.');
+        showNotification('A senha deve ser mais forte. Verifique as dicas abaixo do campo de senha.', 'warning');
         return;
     }
     
@@ -490,18 +606,24 @@ async function saveClient() {
         const data = await response.json();
         
         if (response.ok) {
-            alert(clientId ? 'Cliente atualizado com sucesso!' : 'Cliente criado com sucesso!');
+            showNotification(clientId ? 'Cliente atualizado com sucesso!' : 'Cliente criado com sucesso!', 'success');
             hideClientForm();
             loadClients();
         } else {
-            alert(data.message || 'Erro ao salvar cliente');
+            showNotification(data.message || 'Erro ao salvar cliente', 'error');
         }
     } catch (error) {
-        alert('Erro de conexão');
+        showNotification('Erro de conexão. Verifique sua internet e tente novamente.', 'error');
         console.error(error);
     }
 }
 
+/**
+ * Carrega a lista de clientes do backend
+ * - Busca todos os clientes via API
+ * - Exibe na interface com opções de edição/exclusão
+ * - Atualiza lista em tempo real
+ */
 async function loadClients() {
     try {
         // Limpar campo de busca
@@ -562,13 +684,13 @@ async function deleteClient(clientId) {
         });
         
         if (response.ok) {
-            alert('Cliente excluído com sucesso!');
+            showNotification('Cliente excluído com sucesso!', 'success');
             loadClients();
         } else {
-            alert('Erro ao excluir cliente');
+            showNotification('Erro ao excluir cliente', 'error');
         }
     } catch (error) {
-        alert('Erro de conexão');
+        showNotification('Erro de conexão. Verifique sua internet e tente novamente.', 'error');
         console.error(error);
     }
 }
@@ -576,44 +698,16 @@ async function deleteClient(clientId) {
 // Funções de contratos
 let currentFileUpload = null; // Variável global para armazenar dados do arquivo
 
-function handleFileSelect(input) {
-    const file = input.files[0];
-    const filePreview = document.getElementById('file-preview');
-    
-    if (file) {
-        // Validar tamanho (10MB)
-        if (file.size > 10 * 1024 * 1024) {
-            alert('Arquivo muito grande. Tamanho máximo: 10MB');
-            input.value = '';
-            return;
-        }
-        
-        // Validar tipo
-        const allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
-        if (!allowedTypes.includes(file.type)) {
-            alert('Tipo de arquivo não permitido. Use PDF ou imagens (JPG, PNG, GIF)');
-            input.value = '';
-            return;
-        }
-        
-        // Mostrar preview
-        filePreview.innerHTML = `
-            <div class="file-info">
-                <strong>Arquivo selecionado:</strong> ${file.name}<br>
-                <small>Tamanho: ${(file.size / 1024 / 1024).toFixed(2)} MB</small>
-            </div>
-        `;
-        filePreview.classList.remove('hidden');
-        
-        // Armazenar arquivo para upload posterior
-        currentFileUpload = file;
-    } else {
-        filePreview.innerHTML = '';
-        filePreview.classList.add('hidden');
-        currentFileUpload = null;
-    }
-}
 
+
+/**
+ * Exibe o formulário de contrato
+ * - Modo criação: formulário vazio
+ * - Modo edição: preenche com dados existentes
+ * - Configura campos especiais (autoStatus, status)
+ * 
+ * @param {number|null} contractId - ID do contrato para edição, null para criação
+ */
 function showContractForm(contractId = null) {
     document.getElementById('contract-form').classList.remove('hidden');
     
@@ -636,11 +730,23 @@ function showContractForm(contractId = null) {
     loadClientsForContract();
 }
 
+/**
+ * Esconde o formulário de contrato
+ * - Oculta formulário de criação/edição
+ * - Limpa campos para próxima utilização
+ */
 function hideContractForm() {
     document.getElementById('contract-form').classList.add('hidden');
     clearContractForm();
 }
 
+/**
+ * Limpa todos os campos do formulário de contrato
+ * - Remove valores dos inputs
+ * - Limpa preview de arquivo
+ * - Reseta autoStatus para true
+ * - Atualiza texto de ajuda do status
+ */
 function clearContractForm() {
     document.getElementById('contract-name').value = '';
     document.getElementById('contract-description').value = '';
@@ -663,7 +769,7 @@ function clearContractForm() {
 
 async function loadContractData(contractId) {
     try {
-        console.log('🔍 Debug - Carregando dados do contrato:', contractId);
+        
         
         const response = await fetch(`/contracts/${contractId}`, {
             headers: {
@@ -673,7 +779,7 @@ async function loadContractData(contractId) {
         
         if (response.ok) {
             const contract = await response.json();
-            console.log('🔍 Debug - Dados do contrato recebidos:', contract);
+            
             
             // Primeiro carregar os clientes para garantir que o select esteja populado
             await loadClientsForContract();
@@ -686,8 +792,7 @@ async function loadContractData(contractId) {
             document.getElementById('contract-client').value = contract.clientId;
             document.getElementById('contract-auto-status').checked = contract.autoStatus !== false;
             
-            console.log('🔍 Debug - Cliente selecionado:', contract.clientId);
-            console.log('🔍 Debug - autoStatus:', contract.autoStatus);
+            
             
             // Definir data de expiração se existir
             if (contract.expirationDate) {
@@ -710,7 +815,7 @@ async function loadContractData(contractId) {
             // Atualizar texto de ajuda do status
             updateStatusHelpText();
             
-            console.log('🔍 Debug - Dados carregados com sucesso');
+            
         }
     } catch (error) {
         console.error('Erro ao carregar dados do contrato:', error);
@@ -776,8 +881,6 @@ async function saveContract() {
         
         // Obter o valor do checkbox de status automático
         const autoStatus = document.getElementById('contract-auto-status').checked;
-        console.log('🔍 Debug - autoStatus:', autoStatus);
-        console.log('🔍 Debug - expirationDate:', expirationDate);
         
         const requestData = {
             name,
@@ -795,11 +898,8 @@ async function saveContract() {
         
         // Se o status automático estiver ativo, não enviar o status manual
         if (autoStatus) {
-            console.log('🔍 Debug - Removendo status manual, será calculado automaticamente');
             delete requestData.status;
         }
-        
-        console.log('🔍 Debug - requestData final:', requestData);
         
         // Adicionar dados do arquivo se houver upload
         if (fileData) {
@@ -872,6 +972,12 @@ async function loadClientsForContract() {
     }
 }
 
+/**
+ * Carrega a lista de contratos do backend
+ * - Busca todos os contratos via API
+ * - Exibe na interface com opções de edição/exclusão
+ * - Atualiza lista em tempo real
+ */
 async function loadContracts() {
     try {
         // Limpar campo de busca
@@ -923,6 +1029,17 @@ function displayContracts(contracts) {
     `).join('');
 }
 
+/**
+ * Converte código de status para texto legível
+ * - ACTIVE → "Ativo"
+ * - EXPIRING → "Expirando"
+ * - EXPIRED → "Expirado"
+ * - DRAFT → "Rascunho"
+ * - CANCELLED → "Cancelado"
+ * 
+ * @param {string} status - Código do status
+ * @returns {string} - Texto do status em português
+ */
 function getStatusText(status) {
     const statusMap = {
         'DRAFT': 'Rascunho',
@@ -947,13 +1064,13 @@ async function deleteContract(contractId) {
         });
         
         if (response.ok) {
-            alert('Contrato excluído com sucesso!');
+            showNotification('Contrato excluído com sucesso!', 'success');
             loadContracts();
         } else {
-            alert('Erro ao excluir contrato');
+            showNotification('Erro ao excluir contrato', 'error');
         }
     } catch (error) {
-        alert('Erro de conexão');
+        showNotification('Erro de conexão. Verifique sua internet e tente novamente.', 'error');
         console.error(error);
     }
 }
@@ -1150,6 +1267,12 @@ function getEntityText(entity) {
 }
 
 // Funções do Dashboard
+/**
+ * Carrega dados do dashboard principal
+ * - Estatísticas gerais (total, ativos, expirando, cancelados)
+ * - Lista de contratos expirando
+ * - Atualiza interface com dados em tempo real
+ */
 async function loadDashboard() {
     try {
         const response = await fetch('/dashboard', {
@@ -1433,6 +1556,16 @@ function updateStatusHelpText() {
 }
 
 // Função para exibir notificações
+/**
+ * Exibe notificação toast para o usuário
+ * - Tipos: success, error, info, warning
+ * - Posicionamento automático
+ * - Desaparece automaticamente após 5 segundos
+ * - Animações suaves de entrada/saída
+ * 
+ * @param {string} message - Mensagem a ser exibida
+ * @param {string} type - Tipo da notificação (success, error, info, warning)
+ */
 function showNotification(message, type = 'info') {
     // Remover notificações existentes
     const existingNotifications = document.querySelectorAll('.notification');
@@ -1446,10 +1579,10 @@ function showNotification(message, type = 'info') {
     // Adicionar ao DOM
     document.body.appendChild(notification);
     
-    // Mostrar notificação
-    setTimeout(() => {
+    // Mostrar notificação com animação
+    requestAnimationFrame(() => {
         notification.classList.add('show');
-    }, 100);
+    });
     
     // Auto-remover após 5 segundos
     setTimeout(() => {
@@ -1498,3 +1631,75 @@ document.addEventListener('DOMContentLoaded', function() {
     console.log('Chamando updateStatusHelpText inicial');
     updateStatusHelpText();
 });
+
+function handleFileSelect(input) {
+    console.log('🔍 Debug - handleFileSelect chamada com input:', input);
+    console.log('🔍 Debug - input.files:', input.files);
+    
+    const file = input.files[0];
+    const filePreview = document.getElementById('file-preview');
+    
+    console.log('🔍 Debug - Arquivo selecionado:', file);
+    
+    if (!file) {
+        console.log('🔍 Debug - Nenhum arquivo selecionado');
+        currentFileUpload = null;
+        filePreview.innerHTML = '';
+        filePreview.classList.add('hidden');
+        return;
+    }
+    
+    console.log('🔍 Debug - Detalhes do arquivo:', {
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        lastModified: file.lastModified
+    });
+    
+    // Validar tipo de arquivo
+    const allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
+    console.log('🔍 Debug - Tipo do arquivo:', file.type);
+    console.log('🔍 Debug - Tipos permitidos:', allowedTypes);
+    
+    if (!allowedTypes.includes(file.type)) {
+        console.log('🔍 Debug - Tipo de arquivo não suportado:', file.type);
+        showNotification('Tipo de arquivo não suportado. Use apenas PDF, JPG, JPEG, PNG ou GIF.', 'error');
+        input.value = '';
+        currentFileUpload = null;
+        filePreview.innerHTML = '';
+        filePreview.classList.add('hidden');
+        return;
+    }
+    
+    // Validar tamanho do arquivo (10MB)
+    const maxSize = 10 * 1024 * 1024; // 10MB em bytes
+    console.log('🔍 Debug - Tamanho do arquivo:', file.size, 'bytes');
+    console.log('🔍 Debug - Tamanho máximo permitido:', maxSize, 'bytes');
+    
+    if (file.size > maxSize) {
+        console.log('🔍 Debug - Arquivo muito grande');
+        showNotification('Arquivo muito grande. Tamanho máximo permitido: 10MB.', 'error');
+        input.value = '';
+        currentFileUpload = null;
+        filePreview.innerHTML = '';
+        filePreview.classList.add('hidden');
+        return;
+    }
+    
+    // Armazenar arquivo para upload posterior
+    currentFileUpload = file;
+    console.log('🔍 Debug - Arquivo armazenado em currentFileUpload:', currentFileUpload);
+    
+    // Mostrar preview do arquivo
+    filePreview.innerHTML = `
+        <div class="selected-file">
+            <strong>Arquivo selecionado:</strong> ${file.name}
+            <br><small>Tamanho: ${(file.size / 1024 / 1024).toFixed(2)} MB</small>
+            <br><small>Tipo: ${file.type}</small>
+        </div>
+    `;
+    filePreview.classList.remove('hidden');
+    
+    console.log('🔍 Debug - Preview do arquivo atualizado');
+    showNotification('Arquivo selecionado com sucesso!', 'success');
+}
